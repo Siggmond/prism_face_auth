@@ -1,6 +1,6 @@
 name: prism_face_auth
-description: A Flutter dialog with a rotating 3D face and animated feedback for an authentication callback supplied by your app.
-version: 2.1.0
+description: An iPhone-only Flutter button and animated 3D dialog for native Face ID verification through Apple LocalAuthentication.
+version: 3.0.0
 repository: https://github.com/Siggmond/prism_face_auth
 environment:
   sdk: ^3.9.0
@@ -13,6 +13,10 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
 flutter:
+  plugin:
+    platforms:
+      ios:
+        pluginClass: PrismFaceAuthPlugin
   assets:
     - third_party/mediapipe/canonical_face_model.obj
     - third_party/mediapipe/LICENSE

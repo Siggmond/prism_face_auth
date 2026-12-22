@@ -2,15 +2,14 @@ part of '../prism_face_auth.dart';
 
 /// Opens [PrismFaceAuth.show] and calls [onVerified] after a successful check.
 ///
-/// Supply your own [authenticate] function. The button never simulates a result
-/// or chooses a provider. Change its key when switching accounts.
+/// Requires Face ID on iPhone. Change its key when switching accounts.
 class PrismFaceButton extends StatefulWidget {
   const PrismFaceButton({
     super.key,
-    required this.authenticate,
+    this.reason = 'Unlock this app with Face ID',
     required this.onVerified,
-    this.onCancel,
-    this.label = 'Unlock',
+    this.onFailure,
+    this.label = 'Unlock with Face ID',
     this.icon = const PrismFaceIcon(),
     this.style,
     this.labels = const PrismLabels(),
@@ -19,10 +18,9 @@ class PrismFaceButton extends StatefulWidget {
     this.minimumScan = const Duration(milliseconds: 2200),
   });
 
-  /// Return true only after the app verifies the current user.
-  final Future<bool> Function() authenticate;
+  final String reason;
   final VoidCallback onVerified;
-  final FutureOr<void> Function()? onCancel;
+  final ValueChanged<FaceIdFailure>? onFailure;
   final String label;
   final Widget icon;
   final ButtonStyle? style;
@@ -44,8 +42,8 @@ class _PrismFaceButtonState extends State<PrismFaceButton> {
     try {
       final verified = await PrismFaceAuth.show(
         context,
-        authenticate: request.authenticate,
-        onCancel: request.onCancel,
+        reason: request.reason,
+        onFailure: request.onFailure,
         labels: request.labels,
         accent: request.accent,
         background: request.background,

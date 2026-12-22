@@ -24,23 +24,91 @@ class PrismLabels {
 /// The visible phases of a [PrismFaceIndicator].
 enum PrismPhase { scanning, processing, success, failure }
 
-/// A modal UI for an app-provided authentication operation.
-///
-/// This does not capture biometric data. Only [authenticate] verifies the user.
+/// Reasons why the iPhone could not verify the request.
+enum FaceIdFailure {
+  unsupported,
+  unavailable,
+  notEnrolled,
+  lockedOut,
+  cancelled,
+  rejected,
+  configuration,
+  busy,
+}
+
+/// A Face ID check on iPhone. Only a verified native response can succeed.
 abstract final class PrismFaceAuth {
-  /// Returns true only after [authenticate] returns true. A rejected request,
-  /// exception, cancellation or system back returns false.
-  ///
-  /// [onCancel] can stop a pending native prompt. Cancellation never waits for
-  /// that callback. Use [minimumScan] to shorten the visual introduction.
+  static const _channel = MethodChannel('dev.siggmond/prism_face_id');
+  static int _sequence = 0;
+  static bool _showing = false;
+
   static Future<bool> show(
     BuildContext context, {
-    required Future<bool> Function() authenticate,
-    FutureOr<void> Function()? onCancel,
+    String reason = 'Unlock this app with Face ID',
+    ValueChanged<FaceIdFailure>? onFailure,
     PrismLabels labels = const PrismLabels(),
     Color accent = const Color(0xFF62FA96),
     Color background = const Color(0xFF090B19),
     Duration minimumScan = const Duration(milliseconds: 2200),
+  }) async {
+    if (_showing) {
+      onFailure?.call(FaceIdFailure.busy);
+      return false;
+    }
+    _showing = true;
+    final id = ++_sequence;
+    var failure = FaceIdFailure.cancelled;
+    Future<bool> verify() async {
+      try {
+        final status = await _channel.invokeMethod<String>('verify', {
+          'id': id,
+          'reason': reason,
+        });
+        if (status == 'verified') return true;
+        failure = FaceIdFailure.values.firstWhere(
+          (v) => v.name == status,
+          orElse: () => FaceIdFailure.unavailable,
+        );
+      } on MissingPluginException {
+        failure = FaceIdFailure.unsupported;
+      } catch (_) {
+        failure = FaceIdFailure.unavailable;
+      }
+      return false;
+    }
+
+    try {
+      final ok = await _dialog(
+        context,
+        authenticate: verify,
+        onCancel: () async {
+          failure = FaceIdFailure.cancelled;
+          try {
+            await _channel.invokeMethod<void>('cancel', {'id': id});
+          } on MissingPluginException {
+            // No pending native check outside iOS.
+          }
+        },
+        labels: labels,
+        accent: accent,
+        background: background,
+        minimumScan: minimumScan,
+      );
+      if (!ok && context.mounted) onFailure?.call(failure);
+      return ok;
+    } finally {
+      _showing = false;
+    }
+  }
+
+  static Future<bool> _dialog(
+    BuildContext context, {
+    required Future<bool> Function() authenticate,
+    required FutureOr<void> Function() onCancel,
+    required PrismLabels labels,
+    required Color accent,
+    required Color background,
+    required Duration minimumScan,
   }) async {
     var cancelled = false;
     var verified = false;
@@ -48,7 +116,7 @@ abstract final class PrismFaceAuth {
     void cancel() {
       if (cancelled || completed) return;
       cancelled = true;
-      if (onCancel != null) unawaited(_stop(onCancel));
+      unawaited(_stop(onCancel));
     }
 
     final result = await showGeneralDialog<bool>(
@@ -60,11 +128,12 @@ abstract final class PrismFaceAuth {
       transitionBuilder: (_, animation, secondary, child) {
         final curve = animation.drive(CurveTween(curve: Curves.easeOutCubic));
         return FadeTransition(
-            opacity: curve,
-            child: ScaleTransition(
-              scale: Tween(begin: .78, end: 1.0).animate(curve),
-              child: child,
-            ));
+          opacity: curve,
+          child: ScaleTransition(
+            scale: Tween(begin: .78, end: 1.0).animate(curve),
+            child: child,
+          ),
+        );
       },
       pageBuilder: (context, animation, secondary) => PopScope<bool>(
         onPopInvokedWithResult: (didPop, result) {
@@ -102,24 +171,27 @@ abstract final class PrismFaceAuth {
     try {
       await stop();
     } catch (error, stack) {
-      FlutterError.reportError(FlutterErrorDetails(
-        exception: error,
-        stack: stack,
-        library: 'prism_face_auth',
-      ));
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'prism_face_auth',
+        ),
+      );
     }
   }
 }
 
 class _Prompt extends StatefulWidget {
-  const _Prompt(
-      {required this.authenticate,
-      required this.labels,
-      required this.accent,
-      required this.background,
-      required this.minimumScan,
-      required this.cancel,
-      required this.finish});
+  const _Prompt({
+    required this.authenticate,
+    required this.labels,
+    required this.accent,
+    required this.background,
+    required this.minimumScan,
+    required this.cancel,
+    required this.finish,
+  });
 
   final Future<bool> Function() authenticate;
   final PrismLabels labels;
@@ -199,51 +271,66 @@ class _PromptState extends State<_Prompt> {
     };
     final canCancel =
         phase == PrismPhase.scanning || phase == PrismPhase.processing;
-    final ink = ThemeData.estimateBrightnessForColor(widget.background) ==
+    final ink =
+        ThemeData.estimateBrightnessForColor(widget.background) ==
             Brightness.dark
         ? Colors.white
         : Colors.black;
     return SafeArea(
-        child: Center(
-            child: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Material(
-        color: widget.background,
-        elevation: 16,
-        borderRadius: BorderRadius.circular(36),
-        child: SizedBox(
-            width: 252,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                PrismFaceIndicator(
-                    phase: phase, accent: widget.accent, size: 194),
-                const SizedBox(height: 15),
-                Semantics(
-                    liveRegion: true,
-                    child: Text(status,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Material(
+            color: widget.background,
+            elevation: 16,
+            borderRadius: BorderRadius.circular(36),
+            child: SizedBox(
+              width: 252,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PrismFaceIndicator(
+                      phase: phase,
+                      accent: widget.accent,
+                      size: 194,
+                    ),
+                    const SizedBox(height: 15),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        status,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            color: ink,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600))),
-                const SizedBox(height: 6),
-                if (canCancel)
-                  TextButton(
-                    onPressed: () {
-                      stopped = true;
-                      widget.cancel();
-                    },
-                    style: TextButton.styleFrom(
-                        foregroundColor: ink.withValues(alpha: .72)),
-                    child: Text(labels.cancel),
-                  )
-                else
-                  const SizedBox(height: 48),
-              ]),
-            )),
+                          color: ink,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (canCancel)
+                      TextButton(
+                        onPressed: () {
+                          stopped = true;
+                          widget.cancel();
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: ink.withValues(alpha: .72),
+                        ),
+                        child: Text(labels.cancel),
+                      )
+                    else
+                      const SizedBox(height: 48),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-    )));
+    );
   }
 }
 
@@ -256,22 +343,25 @@ class PrismFaceIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
-        dimension: size,
-        child: CustomPaint(
-            painter: _IconPainter(
-                color ?? IconTheme.of(context).color ?? Colors.black)),
-      );
+    dimension: size,
+    child: CustomPaint(
+      painter: _IconPainter(
+        color ?? IconTheme.of(context).color ?? Colors.black,
+      ),
+    ),
+  );
 }
 
 /// The animated artwork alone, for use in custom login screens.
 /// Provide your own accessible status label alongside it.
 class PrismFaceIndicator extends StatefulWidget {
-  const PrismFaceIndicator(
-      {super.key,
-      required this.phase,
-      this.size = 194,
-      this.accent = const Color(0xFF62FA96),
-      this.errorColor = const Color(0xFFFF7587)});
+  const PrismFaceIndicator({
+    super.key,
+    required this.phase,
+    this.size = 194,
+    this.accent = const Color(0xFF62FA96),
+    this.errorColor = const Color(0xFFFF7587),
+  });
 
   final PrismPhase phase;
   final double size;
@@ -305,11 +395,12 @@ class _IndicatorState extends State<PrismFaceIndicator>
   void _start() {
     _clock.stop();
     _clock.duration = Duration(
-        milliseconds: switch (widget.phase) {
-      PrismPhase.scanning => 4400,
-      PrismPhase.processing => 980,
-      _ => 480,
-    });
+      milliseconds: switch (widget.phase) {
+        PrismPhase.scanning => 4400,
+        PrismPhase.processing => 980,
+        _ => 480,
+      },
+    );
     if (reduced!) {
       _clock.value = 1;
     } else if (widget.phase == PrismPhase.scanning) {
@@ -322,20 +413,23 @@ class _IndicatorState extends State<PrismFaceIndicator>
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-          child: SizedBox.square(
-        dimension: widget.size,
-        child: FutureBuilder<_Mesh>(
-            future: _Mesh.shared,
-            builder: (context, snapshot) => CustomPaint(
-                    painter: _FacePainter(
-                  _clock,
-                  widget.phase,
-                  widget.accent,
-                  widget.errorColor,
-                  reduced!,
-                  snapshot.data,
-                ))),
-      ));
+    child: SizedBox.square(
+      dimension: widget.size,
+      child: FutureBuilder<_Mesh>(
+        future: _Mesh.shared,
+        builder: (context, snapshot) => CustomPaint(
+          painter: _FacePainter(
+            _clock,
+            widget.phase,
+            widget.accent,
+            widget.errorColor,
+            reduced!,
+            snapshot.data,
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
   void dispose() {

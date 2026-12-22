@@ -1,7 +1,7 @@
 name: prism_example
-description: Nawa login UI demo for Prism Face Auth.
+description: Nawa Face ID example for iPhone.
 publish_to: none
-version: 2.1.0+7
+version: 3.0.0+8
 environment:
   sdk: ^3.9.0
   flutter: ">=3.35.0"
@@ -11,6 +11,8 @@ dependencies:
   prism_face_auth:
     path: ../
 dev_dependencies:
+  integration_test:
+    sdk: flutter
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0

@@ -1,7 +1,21 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_face_auth/prism_face_auth.dart';
+
+const channel = MethodChannel('dev.siggmond/prism_face_id');
+void mockNative(Future<bool> Function() verify, {VoidCallback? cancel}) {
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'cancel') {
+          cancel?.call();
+          return null;
+        }
+        expect(call.method, 'verify');
+        return await verify() ? 'verified' : 'rejected';
+      });
+}
 
 void main() {
   for (final outcome in ['success', 'failure', 'error', 'cancel']) {
@@ -10,20 +24,13 @@ void main() {
     ) async {
       final result = Completer<bool>();
       int requests = 0, verified = 0, cancelled = 0;
+      mockNative(() {
+        requests++;
+        return result.future;
+      }, cancel: () => cancelled++);
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: PrismFaceButton(
-              authenticate: () {
-                requests++;
-                return result.future;
-              },
-              onVerified: () => verified++,
-              onCancel: () {
-                cancelled++;
-              },
-            ),
-          ),
+          home: Scaffold(body: PrismFaceButton(onVerified: () => verified++)),
         ),
       );
       final press = tester
@@ -40,7 +47,7 @@ void main() {
         await tester.pumpAndSettle();
         result.complete(true);
       } else if (outcome == 'error') {
-        result.completeError(StateError('offline'));
+        result.completeError(PlatformException(code: 'offline'));
       } else {
         result.complete(outcome == 'success');
       }
@@ -76,16 +83,11 @@ void main() {
       final context = await host(tester);
       var requests = 0;
       var cancelled = false;
-      final result = PrismFaceAuth.show(
-        context,
-        authenticate: () async {
-          requests++;
-          return accepted;
-        },
-        onCancel: () {
-          cancelled = true;
-        },
-      );
+      mockNative(() async {
+        requests++;
+        return accepted;
+      }, cancel: () => cancelled = true);
+      final result = PrismFaceAuth.show(context);
       await advance(tester);
       expect(
         find.text(accepted ? 'Unlocked' : 'Not recognized'),
@@ -107,12 +109,9 @@ void main() {
       final context = await host(tester);
       final pending = Completer<bool>();
       var cancellations = 0;
+      mockNative(() => pending.future, cancel: () => cancellations++);
       final result = PrismFaceAuth.show(
         context,
-        authenticate: () => pending.future,
-        onCancel: () {
-          cancellations++;
-        },
         labels: const PrismLabels(cancel: 'Stop'),
       );
       await tester.pump();
@@ -133,10 +132,8 @@ void main() {
 
   testWidgets('Provider exceptions fail closed', (tester) async {
     final context = await host(tester);
-    final result = PrismFaceAuth.show(
-      context,
-      authenticate: () => throw StateError('Unavailable'),
-    );
+    mockNative(() => throw PlatformException(code: 'Unavailable'));
+    final result = PrismFaceAuth.show(context);
     await advance(tester);
     expect(find.text('Not recognized'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
@@ -148,7 +145,8 @@ void main() {
     tester,
   ) async {
     final context = await host(tester);
-    final result = PrismFaceAuth.show(context, authenticate: () async => true);
+    mockNative(() async => true);
+    final result = PrismFaceAuth.show(context);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Cancel'));
@@ -176,9 +174,9 @@ void main() {
       ),
     );
     final context = tester.element(find.text('Login'));
+    mockNative(() async => true);
     final result = PrismFaceAuth.show(
       context,
-      authenticate: () async => true,
       labels: const PrismLabels(success: 'تم التحقّق بنجاح'),
     );
     await tester.pump();

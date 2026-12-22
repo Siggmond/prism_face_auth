@@ -2,7 +2,7 @@ name: Flutter
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/iphone-face-id]
   pull_request:
   workflow_dispatch:
 
@@ -14,6 +14,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.41.1'
+          cache: true
+      - name: Build iPhone simulator integration app
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter build ios --debug --simulator -t integration_test/face_id_test.dart
+      - name: Install simulator controls
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          brew tap wix/brew
+          brew install wix/brew/applesimutils
+      - name: Check Face ID enrollment, match and nonmatch
+        run: bash tool/check_iphone.sh
+      - name: Compile for physical iPhone without signing
+        working-directory: example
+        run: flutter build ios --release --no-codesign -t lib/main.dart
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -31,12 +59,9 @@ jobs:
           flutter pub get
           (cd example && flutter pub get)
       - name: Analyze the package and Nawa
-        run: dart analyze lib test example/lib example/test
+        run: dart analyze lib test example/lib example/test example/integration_test
       - name: Test the package
         run: flutter test
-      - name: Test both Nawa modes
+      - name: Test Nawa
         working-directory: example
         run: flutter test
-      - name: Build the web demo
-        working-directory: example
-        run: flutter build web --release
