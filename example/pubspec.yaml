@@ -1,0 +1,24 @@
+name: prism_example
+description: Interactive demo of the Prism face authentication widget.
+publish_to: none
+version: 1.0.0
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  prism_face_auth:
+    path: ../
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: fonts/Inter.ttf
+  assets:
+    - fonts/OFL.txt
