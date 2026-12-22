@@ -2,7 +2,7 @@ name: Flutter
 
 on:
   push:
-    branches: [main, codex/iphone-face-id]
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:

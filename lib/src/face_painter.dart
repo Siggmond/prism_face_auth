@@ -25,7 +25,7 @@ class _Mesh {
         vertices.add((
           double.parse(fields[1]),
           double.parse(fields[2]),
-          double.parse(fields[3])
+          double.parse(fields[3]),
         ));
       } else if (fields.first == 'f') {
         final ids = fields
@@ -44,14 +44,21 @@ class _Mesh {
 
 class _FacePainter extends CustomPainter {
   _FacePainter(
-      this.clock, this.phase, this.accent, this.error, this.reduced, this.mesh)
-      : super(repaint: clock);
+    this.clock,
+    this.phase,
+    this.accent,
+    this.error,
+    this.reduced,
+    this.mesh,
+    this.lastScanTime,
+  ) : super(repaint: clock);
 
   final AnimationController clock;
   final PrismPhase phase;
   final Color accent, error;
   final bool reduced;
   final _Mesh? mesh;
+  final double lastScanTime;
   static const _center = Offset(100, 100);
 
   Paint _line(Color color, double width) => Paint()
@@ -71,44 +78,55 @@ class _FacePainter extends CustomPainter {
     final scanning = phase == PrismPhase.scanning;
     final processing = phase == PrismPhase.processing;
     final failed = phase == PrismPhase.failure;
+    if (phase == PrismPhase.success) {
+      _drawSeal(canvas, t);
+      return;
+    }
     final collapse = scanning
         ? 0.0
         : processing
-            ? _smooth(t * 1.45)
-            : 1.0;
+        ? _smooth((t - .06) / .79)
+        : 1.0;
     final color = failed ? Color.lerp(accent, error, _smooth(t * 3))! : accent;
-    final time =
-        reduced ? 2.2 : (clock.lastElapsedDuration?.inMicroseconds ?? 0) / 1e6;
-    final intro = mesh == null
-        ? 0.0
-        : scanning
-            ? _smooth((time - .34) / .46)
-            : 1.0;
+    final time = reduced
+        ? 2.2
+        : processing
+        ? lastScanTime
+        : (clock.lastElapsedDuration?.inMicroseconds ?? 0) / 1e6;
+    final intro = mesh == null ? 0.0 : _smooth((time - .34) / .46);
     final radius = 86 - 29 * collapse;
     final corner = 27 + 30 * collapse;
     final rect = Rect.fromCircle(center: _center, radius: radius);
 
     canvas.drawCircle(
-        _center,
-        98,
-        Paint()
-          ..shader = ui.Gradient.radial(_center, 98,
-              [color.withValues(alpha: .115), color.withValues(alpha: 0)]));
+      _center,
+      98,
+      Paint()
+        ..shader = ui.Gradient.radial(_center, 98, [
+          color.withValues(alpha: .115),
+          color.withValues(alpha: 0),
+        ]),
+    );
 
     if (collapse < 1) {
       final extension = 12 + 18 * collapse;
       final path = Path()
         ..moveTo(rect.left, rect.top + corner + extension)
         ..lineTo(rect.left, rect.top + corner)
-        ..arcToPoint(Offset(rect.left + corner, rect.top),
-            radius: Radius.circular(corner))
+        ..arcToPoint(
+          Offset(rect.left + corner, rect.top),
+          radius: Radius.circular(corner),
+        )
         ..lineTo(rect.left + corner + extension, rect.top);
       canvas.save();
       for (var i = 0; i < 4; i++) {
         canvas.drawPath(
-            path,
-            _line(color.withValues(alpha: 1 - _smooth((collapse - .75) * 4)),
-                2.6 + collapse * 2));
+          path,
+          _line(
+            color.withValues(alpha: 1 - _smooth((collapse - .75) * 4)),
+            2.6 + collapse * 2,
+          ),
+        );
         canvas.translate(100, 100);
         canvas.rotate(math.pi / 2);
         canvas.translate(-100, -100);
@@ -116,11 +134,14 @@ class _FacePainter extends CustomPainter {
       canvas.restore();
     }
     if (collapse > .64) {
-      canvas.drawCircle(_center, radius,
-          _line(color.withValues(alpha: _smooth((collapse - .64) / .36)), 5.2));
+      canvas.drawCircle(
+        _center,
+        radius,
+        _line(color.withValues(alpha: _smooth((collapse - .64) / .36)), 5.2),
+      );
     }
 
-    if (intro < 1 && scanning) {
+    if (intro < 1 && (scanning || processing)) {
       final smile = Path()
         ..moveTo(77, 70)
         ..lineTo(77, 82)
@@ -131,77 +152,129 @@ class _FacePainter extends CustomPainter {
         ..quadraticBezierTo(101, 114, 89, 111)
         ..moveTo(73, 129)
         ..quadraticBezierTo(100, 152, 127, 129);
-      canvas.drawPath(smile, _line(color.withValues(alpha: 1 - intro), 3));
+      canvas.drawPath(
+        smile,
+        _line(color.withValues(alpha: (1 - intro) * (1 - collapse)), 3),
+      );
     }
 
-    if (intro > 0 && (scanning || processing && t < .86)) {
-      final yaw = scanning
-          ? .54 * math.sin((time - .7) * 3.8) * intro
-          : math.pi * 2 * collapse;
+    if (intro > 0 && (scanning || processing && t < 1)) {
+      final yaw = .54 * math.sin((time - .7) * 3.8) * intro;
       canvas.save();
       canvas.translate(100, 100);
-      canvas.scale((.82 + .18 * intro) * (1 - .64 * collapse));
+      canvas.scale(.82 + .18 * intro);
       canvas.translate(-100, -100);
-      _drawFace(canvas, yaw, scanning ? math.sin((time - .8) * 3) : 0,
-          intro * (processing ? 1 - _smooth((t - .31) / .55) : 1));
+      _drawFace(
+        canvas,
+        yaw,
+        math.sin((time - .8) * 3),
+        intro,
+        processing ? t : 0,
+      );
       canvas.restore();
     }
-    if (processing) {
-      final angle = 2 * math.pi * t;
-      final fill = Paint()
-        ..shader = ui.Gradient.linear(
-            const Offset(-58, 0), const Offset(58, 0), [
-          color.withValues(alpha: .64 * math.sin(math.pi * t)),
-          color.withValues(alpha: 0)
-        ]);
-      canvas.save();
-      canvas.translate(100, 100);
-      canvas.rotate(angle);
-      canvas.drawOval(
-          Rect.fromCenter(
-              center: Offset((t - .5) * 7, 0),
-              width: 104 * collapse,
-              height: 110 * collapse),
-          fill);
-      canvas.restore();
-    } else if (!scanning) {
-      final mark = failed
-          ? (Path()
-            ..moveTo(79, 79)
-            ..lineTo(121, 121)
-            ..moveTo(121, 79)
-            ..lineTo(79, 121))
-          : (Path()
-            ..moveTo(76, 100)
-            ..lineTo(94, 119)
-            ..lineTo(127, 78));
-      final segments = mark.computeMetrics().toList();
-      for (var i = 0; i < segments.length; i++) {
-        final line = segments[i];
-        canvas.drawPath(
-            line.extractPath(0, line.length * _smooth(t * segments.length - i)),
-            _line(color, 6));
+    if (processing && t > 0 && t < 1) {
+      final spark = math.sin(math.pi * t);
+      for (var i = 0; i < 2; i++) {
+        final end = i * math.pi + 3.9 * _smooth(t);
+        final length = 1.7 * spark;
+        final r = 57 + 8 * (1 - collapse);
+        canvas.drawArc(
+          Rect.fromCircle(center: _center, radius: r),
+          end - length,
+          length,
+          false,
+          _line(accent.withValues(alpha: .84 * spark), 2.7),
+        );
+        canvas.drawCircle(
+          _center + Offset.fromDirection(end, r),
+          2.6 * spark,
+          Paint()..color = Colors.white,
+        );
+      }
+    }
+    if (failed) {
+      final pen = _line(color, 6);
+      for (final side in [-1, 1]) {
+        final start = Offset(100 + side * 21.0, 79);
+        final end = Offset(100 - side * 21.0, 121);
+        final progress = _smooth(t * 2 - (side == 1 ? 1 : 0));
+        if (progress > 0) {
+          canvas.drawLine(start, Offset.lerp(start, end, progress)!, pen);
+        }
       }
     }
   }
 
-  void _drawFace(Canvas canvas, double yaw, double sweep, double alpha) {
+  void _drawFace(
+    Canvas canvas,
+    double yaw,
+    double sweep,
+    double alpha,
+    double gather,
+  ) {
     final c = math.cos(yaw), s = math.sin(yaw);
     final model = mesh!;
     final points = [
       for (final (x, y, z) in model.vertices)
-        Offset(100 + 8.35 * (x * c + (z - 2.6) * s),
-            100 - 8.8 * (y + .57) + .48 * (z - 3) * math.sin(yaw * 2)),
+        Offset(
+          100 + 8.35 * (x * c + (z - 2.6) * s),
+          100 - 8.8 * (y + .57) + .48 * (z - 3) * math.sin(yaw * 2),
+        ),
     ];
     final pale = Color.lerp(accent, Colors.white, .69)!;
+    // Move each vertex from the last visible head pose to the rim. The
+    // cheekbones arrive first and the central features follow a beat later.
+    if (gather > 0) {
+      final streaks = List.generate(5, (_) => Path());
+      final particles = List.generate(5, (_) => <Offset>[]);
+      for (var i = 0; i < points.length; i++) {
+        final from = points[i] - _center;
+        final delay = .23 * (1 - _unit(from.distance / 80)) + (i % 7) * .012;
+        final progress = _unit((gather - delay) / .70);
+        if (progress == 0) continue;
+        final angle = from.direction;
+        final radius = from.distance;
+        Offset position(double u) {
+          final p = _smooth(u);
+          final arc = .84 * p + .22 * math.sin(math.pi * p);
+          final r = radius + (57 - radius) * p - 9 * math.sin(p * math.pi);
+          return _center + Offset.fromDirection(angle + arc, r);
+        }
+
+        final front = position(progress);
+        final trail = position(progress - .055);
+        final bucket = i % 5;
+        particles[bucket].add(front);
+        streaks[bucket]
+          ..moveTo(trail.dx, trail.dy)
+          ..lineTo(front.dx, front.dy);
+      }
+      final visible =
+          alpha * _smooth(gather / .24) * (1 - _smooth((gather - .73) / .27));
+      for (var i = 0; i < particles.length; i++) {
+        final tint = Color.lerp(accent, Colors.white, .2 * i)!;
+        canvas.drawPath(
+          streaks[i],
+          _line(tint.withValues(alpha: visible * .34), .75),
+        );
+        canvas.drawPoints(
+          ui.PointMode.points,
+          particles[i],
+          _line(tint.withValues(alpha: visible * .86), 1.0 + i * .32),
+        );
+      }
+      alpha *= 1 - _smooth(gather / .48);
+      if (alpha <= 0) return;
+    }
     final paths = List.generate(8, (_) => Path());
     final dots = List.generate(8, (_) => <Offset>[]);
     int intensity(int i) {
       final distance = (points[i].dy - 100) / 80 - sweep;
       final depth = (model.vertices[i].$3 + 2.5) / 10;
-      return (_unit(.14 +
-                  .35 * depth +
-                  .58 * math.exp(-distance * distance * 56)) *
+      return (_unit(
+                .14 + .35 * depth + .58 * math.exp(-distance * distance * 56),
+              ) *
               7)
           .round();
     }
@@ -218,13 +291,18 @@ class _FacePainter extends CustomPainter {
     for (var i = 0; i < paths.length; i++) {
       final power = i / 7;
       final color = Color.lerp(accent, pale, power)!;
-      canvas.drawPath(paths[i],
-          _line(color.withValues(alpha: alpha * (.16 + power * .66)), .64));
+      canvas.drawPath(
+        paths[i],
+        _line(color.withValues(alpha: alpha * (.16 + power * .66)), .64),
+      );
       canvas.drawPoints(
-          ui.PointMode.points,
-          dots[i],
-          _line(pale.withValues(alpha: alpha * (.23 + power * .77)),
-              .85 + power * 1.35));
+        ui.PointMode.points,
+        dots[i],
+        _line(
+          pale.withValues(alpha: alpha * (.23 + power * .77)),
+          .85 + power * 1.35,
+        ),
+      );
     }
 
     final features = Path();
@@ -240,14 +318,18 @@ class _FacePainter extends CustomPainter {
       features.addPolygon([for (final i in contour) points[i]], false);
     }
     for (final (a, b) in const [(33, 133), (362, 263)]) {
-      canvas.drawCircle((points[a] + points[b]) / 2, 2.45,
-          Paint()..color = pale.withValues(alpha: alpha));
+      canvas.drawCircle(
+        (points[a] + points[b]) / 2,
+        2.45,
+        Paint()..color = pale.withValues(alpha: alpha),
+      );
     }
     canvas.drawPath(features, _line(pale.withValues(alpha: alpha * .94), 1.35));
   }
 
   @override
   bool shouldRepaint(_FacePainter old) =>
+      lastScanTime != old.lastScanTime ||
       mesh != old.mesh ||
       phase != old.phase ||
       accent != old.accent ||
@@ -278,17 +360,18 @@ class _IconPainter extends CustomPainter {
       canvas.rotate(math.pi / 2);
     }
     canvas.drawPath(
-        Path()
-          ..moveTo(7.5, 8)
-          ..lineTo(7.5, 10)
-          ..moveTo(16.5, 8)
-          ..lineTo(16.5, 10)
-          ..moveTo(12, 8)
-          ..lineTo(12, 13)
-          ..lineTo(11, 13)
-          ..moveTo(8, 16)
-          ..quadraticBezierTo(12, 19, 16, 16),
-        line);
+      Path()
+        ..moveTo(7.5, 8)
+        ..lineTo(7.5, 10)
+        ..moveTo(16.5, 8)
+        ..lineTo(16.5, 10)
+        ..moveTo(12, 8)
+        ..lineTo(12, 13)
+        ..lineTo(11, 13)
+        ..moveTo(8, 16)
+        ..quadraticBezierTo(12, 19, 16, 16),
+      line,
+    );
   }
 
   @override

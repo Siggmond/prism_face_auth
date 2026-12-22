@@ -1,148 +1,79 @@
-# Prism Face Auth for iPhone
+# Prism Face Auth
 
-[![Flutter checks](https://github.com/Siggmond/prism_face_auth/actions/workflows/flutter.yml/badge.svg?branch=main)](https://github.com/Siggmond/prism_face_auth/actions/workflows/flutter.yml)
-[![Release](https://img.shields.io/github/v/release/Siggmond/prism_face_auth)](https://github.com/Siggmond/prism_face_auth/releases/latest)
-[![License](https://img.shields.io/badge/license-MIT-5445E8)](LICENSE)
-
-A Flutter sign-in button that verifies Face ID on iPhone through Apple's LocalAuthentication framework. The bundled 3D face animates while the user waits. iOS owns the biometric prompt and can cover the animation.
-
-[Install](#install) · [Add the button](#add-the-button) · [Try Nawa](#run-nawa) · [Tests](#tests) · [Changelog](CHANGELOG.md)
+Face ID for Flutter apps on iPhone. Tap the button, look at your phone, and the wireframe face folds into a checkmark when iOS confirms a match.
 
 <p align="center">
-  <img src="docs/demo.gif" width="260" alt="Nawa on iPhone showing the animated Face ID button and success state">
+  <img src="docs/demo.gif" width="258" alt="Nawa unlocks as the points of a rotating face gather into a ring and a checkmark appears">
 </p>
 
-*Flutter animation preview with a simulated result. The iOS system sheet appears separately on a phone.*
+This recording of [Nawa](example) uses a simulated match. On your iPhone, the system Face ID sheet can cover part of the animation.
 
-## Requirements
+## Add it to your app
 
-- iPhone with Face ID enrolled, iOS 13 or later. Touch ID, iPad, Mac, Android, web and device passcode fallback are unsupported.
-- Flutter 3.35+ and Dart 3.9+. Use Xcode on macOS to build for iPhone.
-- For a cross-platform UI with your own verifier, keep [version 2.1.0](https://github.com/Siggmond/prism_face_auth/tree/v2.1.0).
+You'll need Flutter 3.35 or later, Dart 3.9 or later, and an iPhone running iOS 13 or later with Face ID set up.
 
-## Install
-
-Add the dependency to your app's `pubspec.yaml` and run `flutter pub get`.
+Add this to `pubspec.yaml` and run `flutter pub get`.
 
 ```yaml
 dependencies:
   prism_face_auth:
     git:
       url: https://github.com/Siggmond/prism_face_auth.git
-      ref: v3.0.0
+      ref: v3.1.0
 ```
 
-Add your own localized purpose string inside the main dictionary in `ios/Runner/Info.plist`. The plugin checks for this key before asking iOS to authenticate.
+In `ios/Runner/Info.plist`, put the following inside the main `<dict>`. Write a reason that makes sense for your app. iOS shows it when it asks for permission.
 
 ```xml
 <key>NSFaceIDUsageDescription</key>
-<string>Use Face ID to unlock your account on this iPhone.</string>
+<string>Use Face ID to unlock your saved notes.</string>
 ```
 
-Fully rebuild your app after adding the plugin. The first request can display an iOS permission alert. No camera permission or additional authentication package is required.
+Do a full rebuild after adding the plugin. Hot reload won't pick up the Swift code.
 
-## Add the button
+## Use the button
 
 ```dart
 import 'package:flutter/material.dart';
 import 'package:prism_face_auth/prism_face_auth.dart';
 
-Widget unlockButton(VoidCallback openHome) {
+Widget unlockNotes(VoidCallback showNotes) {
   return PrismFaceButton(
-    reason: 'Unlock your account with Face ID',
-    onVerified: openHome,
-    onFailure: (failure) => debugPrint(failure.name),
+    reason: 'Unlock your notes',
+    onVerified: showNotes,
   );
 }
 ```
 
-The button ignores repeated taps while a check is pending. Change its key when switching accounts. To use your own button, await the same native check from a login screen.
+Already have a button? Call the dialog from its `onPressed` handler.
 
 ```dart
-final ok = await PrismFaceAuth.show(
+final unlocked = await PrismFaceAuth.show(
   context,
-  reason: 'Unlock your account with Face ID',
+  reason: 'Unlock your notes',
 );
-if (context.mounted && ok) openHome();
+
+if (context.mounted && unlocked) {
+  showNotes();
+}
 ```
 
-## What is checked
+## A note on timing
 
-Each attempt creates a new `LAContext`. The plugin checks for iPhone hardware, calls `canEvaluatePolicy`, requires `biometryType == .faceID`, then evaluates [deviceOwnerAuthenticationWithBiometrics](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthenticationwithbiometrics). Only a successful native response can trigger `onVerified`. A local check verifies an enrolled face on this device. Your app still owns account sign-in, session expiry and access to protected data.
+The Face ID request starts as soon as the dialog appears. The animation runs for at least 2.2 seconds before the face starts to fold away. If that feels long for something you open often, pass `minimumScan: Duration.zero`. The dialog still waits for iOS.
 
-| Failure | What to do |
-| --- | --- |
-| `unsupported` | Use an iPhone with Face ID. |
-| `notEnrolled` | Set up Face ID in iPhone Settings. |
-| `lockedOut` | Unlock the iPhone and retry Face ID. |
-| `unavailable` | Check Face ID access in Settings and try again. |
-| `rejected`, `cancelled` | Stay locked. Allow a new attempt. |
-| `configuration` | Check the usage description and the prompt reason. |
-| `busy` | Finish the current check first. |
+When you're using the button, navigate in `onVerified`. That way the checkmark finishes drawing before the next screen comes in. With Reduce Motion enabled the dialog goes straight to the result.
 
-## Migrating from 2.1
+## What gets verified?
 
-Remove the old `authenticate` and `onCancel` arguments. Pass `reason`, keep `onVerified`, and optionally handle `onFailure`. There is no developer-supplied success path in the Face ID dialog. The indicator alone is visual and never authorizes access.
+[Apple's LocalAuthentication framework](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthenticationwithbiometrics) checks a face enrolled on this iPhone. The mesh is the same bundled model for everyone. Prism never opens the camera or receives a face image.
 
-## Customize
+Use it to unlock an existing session. Your app still decides who owns that session and when it expires. Cancelling, leaving the app during the check, or failing Face ID keeps the screen locked. There's no Touch ID or passcode fallback.
 
-Pass `background` and `accent` to change the colors. Supply `labels` to translate the dialog. It uses the ambient text direction, announces status changes and respects the system reduced motion preference.
+[Run Nawa](example/README.md) · [Handle errors and customize the dialog](docs/usage.md) · [Release notes](CHANGELOG.md)
 
-```dart
-const labels = PrismLabels(
-  scanning: 'جارٍ المسح',
-  processing: 'جارٍ التحقّق',
-  success: 'تم فتح القفل',
-  failure: 'تعذّر التحقّق',
-  cancel: 'إلغاء',
-);
-```
+If you need your own verifier or support for other platforms, use [v2.1.0](https://github.com/Siggmond/prism_face_auth/tree/v2.1.0).
 
-To control the phase yourself, embed this widget and update `phase` in your state. Add your own accessible status label beside it.
+## Credits
 
-```dart
-const PrismFaceIndicator(
-  phase: PrismPhase.scanning,
-  size: 180,
-  accent: Color(0xFF62FA96),
-  errorColor: Color(0xFFFF7587),
-)
-```
-
-The available phases are `scanning`, `processing`, `success` and `failure`.
-
-## Run Nawa
-
-```sh
-git clone https://github.com/Siggmond/prism_face_auth.git
-cd prism_face_auth/example
-flutter pub get
-open ios/Runner.xcworkspace
-```
-
-Select your signing team and a unique bundle identifier in Xcode for physical devices. Run the app on an iPhone with Face ID enabled. Tap **Unlock with Face ID**, grant access and look at the phone. Use **Lock Nawa** to repeat. The example locks again when backgrounded.
-
-## Tests
-
-```sh
-flutter pub get
-(cd example && flutter pub get)
-dart analyze lib test example/lib example/test example/integration_test
-flutter test
-cd example
-flutter test
-```
-
-The widget tests use mock channel responses. [GitHub Actions](.github/workflows/flutter.yml) also builds Nawa for iPhone, installs a test entry point on an iPhone simulator, and drives enrollment and matching with AppleSimulatorUtils. Simulator events validate the native integration without testing physical TrueDepth hardware. Run on a signed device before shipping.
-
-The [iPhone simulator test run](https://github.com/Siggmond/prism_face_auth/actions/runs/51186246229/job/158093419699) exercised the Nawa button using the native plugin.
-
-| Simulator event | Observed result |
-| --- | --- |
-| No face enrolled | Nawa stayed locked and showed setup instructions. |
-| Matching face | Nawa unlocked. Tapping **Lock Nawa** returned to the login screen. |
-| Nonmatching face | Nawa stayed locked during the retry window. |
-
-## Credits and licenses
-
-The Dart code is available under the [MIT license](LICENSE). The unmodified [MediaPipe canonical face](third_party/mediapipe/README.md) is distributed under [Apache 2.0](third_party/mediapipe/LICENSE). The example uses [Inter](example/fonts/OFL.txt) under the SIL Open Font License.
+[MIT](LICENSE) for the code. The [MediaPipe face mesh](third_party/mediapipe/README.md) is licensed under [Apache 2.0](third_party/mediapipe/LICENSE). Nawa uses [Inter](example/fonts/OFL.txt).

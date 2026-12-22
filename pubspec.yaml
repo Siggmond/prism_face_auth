@@ -1,6 +1,6 @@
 name: prism_face_auth
-description: An iPhone-only Flutter button and animated 3D dialog for native Face ID verification through Apple LocalAuthentication.
-version: 3.0.0
+description: A Flutter button for Face ID on iPhone. The 3D face turns into a checkmark when iOS confirms a match.
+version: 3.1.0
 repository: https://github.com/Siggmond/prism_face_auth
 environment:
   sdk: ^3.9.0

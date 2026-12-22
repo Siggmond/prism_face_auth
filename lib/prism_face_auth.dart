@@ -7,6 +7,10 @@ import 'package:flutter/services.dart';
 
 part 'src/face_painter.dart';
 part 'src/face_button.dart';
+part 'src/confirmation.dart';
+
+const _gatherDuration = Duration(milliseconds: 720);
+const _confirmationDuration = Duration(milliseconds: 820);
 
 /// Text displayed by [PrismFaceAuth]. Override these strings to localize it.
 class PrismLabels {
@@ -238,7 +242,8 @@ class _PromptState extends State<_Prompt> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The Face ID sheet itself can make the app inactive. Only a real
     // background transition must discard a pending or just-verified result.
-    if ((state == AppLifecycleState.paused || state == AppLifecycleState.hidden) &&
+    if ((state == AppLifecycleState.paused ||
+            state == AppLifecycleState.hidden) &&
         active) {
       stopped = true;
       timer?.cancel();
@@ -255,7 +260,7 @@ class _PromptState extends State<_Prompt> with WidgetsBindingObserver {
     try {
       accepted = await widget.authenticate();
     } catch (_) {
-      // The app can catch and log provider-specific errors in its callback.
+      // An interrupted native request must leave the dialog locked.
       accepted = false;
     }
     _process(reduced);
@@ -270,12 +275,15 @@ class _PromptState extends State<_Prompt> with WidgetsBindingObserver {
       return;
     }
     setState(() => phase = PrismPhase.processing);
-    timer = Timer(Duration(milliseconds: reduced ? 0 : 980), () {
+    timer = Timer(reduced ? Duration.zero : _gatherDuration, () {
       if (!active) return;
       setState(() => phase = result ? PrismPhase.success : PrismPhase.failure);
-      timer = Timer(Duration(milliseconds: result ? 1050 : 1500), () {
-        if (active) widget.finish(result);
-      });
+      timer = Timer(
+        Duration(milliseconds: result ? (reduced ? 550 : 990) : 1350),
+        () {
+          if (active) widget.finish(result);
+        },
+      );
     });
   }
 
@@ -394,6 +402,7 @@ class _IndicatorState extends State<PrismFaceIndicator>
     with SingleTickerProviderStateMixin {
   late final _clock = AnimationController(vsync: this);
   bool? reduced;
+  double _lastScanTime = 0;
 
   @override
   void didChangeDependencies() {
@@ -408,18 +417,21 @@ class _IndicatorState extends State<PrismFaceIndicator>
   @override
   void didUpdateWidget(PrismFaceIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.phase == PrismPhase.scanning &&
+        widget.phase == PrismPhase.processing) {
+      _lastScanTime = (_clock.lastElapsedDuration?.inMicroseconds ?? 0) / 1e6;
+    }
     if (widget.phase != oldWidget.phase) _start();
   }
 
   void _start() {
     _clock.stop();
-    _clock.duration = Duration(
-      milliseconds: switch (widget.phase) {
-        PrismPhase.scanning => 4400,
-        PrismPhase.processing => 980,
-        _ => 480,
-      },
-    );
+    _clock.duration = switch (widget.phase) {
+      PrismPhase.scanning => const Duration(milliseconds: 4400),
+      PrismPhase.processing => _gatherDuration,
+      PrismPhase.success => _confirmationDuration,
+      PrismPhase.failure => const Duration(milliseconds: 480),
+    };
     if (reduced!) {
       _clock.value = 1;
     } else if (widget.phase == PrismPhase.scanning) {
@@ -444,6 +456,7 @@ class _IndicatorState extends State<PrismFaceIndicator>
             widget.errorColor,
             reduced!,
             snapshot.data,
+            _lastScanTime,
           ),
         ),
       ),

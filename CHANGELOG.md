@@ -1,3 +1,9 @@
+## 3.1.0
+
+- The mesh now gathers into a ring from the last visible angle of the face. The checkmark draws over a filled circle and settles before the dialog closes.
+- Shortened the transition to the result from 980 to 720 ms. Reduce Motion skips the animation.
+- The Face ID policy and public API are unchanged.
+
 ## 3.0.0
 
 - Switched authentication to iPhone Face ID through Apple's LocalAuthentication framework. Requires iOS 13+ and `NSFaceIDUsageDescription`.

@@ -8,7 +8,7 @@ import 'package:prism_example/main.dart';
 import 'package:prism_face_auth/prism_face_auth.dart';
 
 void main() {
-  testWidgets('Demo renders the mesh, unlocks and logs out', (tester) async {
+  testWidgets('Nawa renders the mesh, unlocks and locks again', (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('dev.siggmond/prism_face_id'),
@@ -56,9 +56,9 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 180));
       });
       await tester.pump();
-      for (int i = 1; i <= 116; i++) {
-        await tester.pump(const Duration(milliseconds: 66));
-        if (i == 27) {
+      for (int i = 1; i <= 168; i++) {
+        await tester.pump(const Duration(milliseconds: 33));
+        if (i == 54) {
           expect(find.text('Scanning'), findsOneWidget);
           final mesh = tester.widget<FutureBuilder<dynamic>>(
             find.descendant(
@@ -71,7 +71,7 @@ void main() {
             isNotNull,
           );
         }
-        if (i == 57) expect(find.text('Unlocked'), findsOneWidget);
+        if (i == 107) expect(find.text('Unlocked'), findsOneWidget);
         await capture(i);
       }
       await tester.pumpAndSettle();

@@ -130,18 +130,49 @@ void main() {
     });
   }
 
-  testWidgets('Backgrounding during the success animation discards verification',
-      (tester) async {
-    final context = await host(tester);
-    mockNative(() async => true);
-    final result = PrismFaceAuth.show(context);
-    await advance(tester);
-    expect(find.text('Unlocked'), findsOneWidget);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(await result, isFalse);
-  });
+  testWidgets(
+    'Backgrounding during the success animation discards verification',
+    (tester) async {
+      final context = await host(tester);
+      mockNative(() async => true);
+      final result = PrismFaceAuth.show(context);
+      await advance(tester);
+      expect(find.text('Unlocked'), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(await result, isFalse);
+    },
+  );
+
+  testWidgets(
+    'The button waits for the checkmark before opening the next screen',
+    (tester) async {
+      mockNative(() async => true);
+      var opens = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PrismFaceButton(
+              minimumScan: Duration.zero,
+              onVerified: () => opens++,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(PrismFaceButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(find.text('Processing'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 720));
+      expect(find.text('Unlocked'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 810));
+      expect(opens, 0);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(opens, 1);
+    },
+  );
 
   testWidgets('Provider exceptions fail closed', (tester) async {
     final context = await host(tester);
