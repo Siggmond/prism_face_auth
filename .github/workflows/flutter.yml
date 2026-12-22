@@ -5,17 +5,25 @@ on:
     branches: [main, codex/iphone-face-id]
   pull_request:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: iPhone simulator host
+        type: choice
+        default: macos-latest
+        options:
+          - macos-latest
+          - macos-15-intel
 
 permissions:
   contents: read
 
 concurrency:
-  group: flutter-${{ github.ref }}
+  group: flutter-${{ github.ref }}-${{ inputs.runner || 'macos-latest' }}
   cancel-in-progress: true
 
 jobs:
   iphone:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
