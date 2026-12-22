@@ -17,10 +17,36 @@ dependencies:
   prism_face_auth:
     git:
       url: https://github.com/Siggmond/prism_face_auth.git
-      ref: v2.0.0
+      ref: v2.1.0
 ```
 
 Requires Flutter 3.35+ and Dart 3.9+.
+
+## Add a sign-in button
+
+Import `package:prism_face_auth/prism_face_auth.dart` and place this button in your login screen. Replace `auth.verify` and `openHome` with your app’s functions.
+
+```dart
+PrismFaceButton(
+  authenticate: auth.verify,
+  onVerified: openHome,
+  label: 'Sign in',
+)
+```
+
+- `authenticate` must return a `Future<bool>`. Return `true` only when your provider has verified the current user. The button waits for the result and ignores repeated taps while a check is pending.
+- `onVerified` runs once after success. A rejection, thrown error, cancellation or system back leaves the user on the login screen.
+- If your provider supports cancellation, pass `onCancel: auth.cancel`. A late response cannot turn a cancelled attempt into a success.
+
+Your app chooses the provider and configures permissions, enrollment, fallback methods and session handling. If the active account can change during verification, set `key: ValueKey(accountId)` on the button.
+
+To try your provider in the [Nawa example](example/lib/main.dart), replace the default `runApp` call with the following after initializing your provider.
+
+```dart
+runApp(NawaDemo.connected(authenticate: auth.verify));
+```
+
+This hides the sample login and simulation controls. Only your verifier can open the welcome screen. The default `NawaDemo()` remains an offline preview.
 
 ## Upgrading from 1.1
 
@@ -28,7 +54,7 @@ Version 2 removes `PrismFaceAuth.showBiometrics` and the dependency on `local_au
 
 If you use device biometrics, add your chosen provider to your own app. Configure its platform permissions, enrollment checks, accepted methods and fallback rules there. Handle account access and session expiry in your app. A face animation alone cannot tell you which sensor verified the user.
 
-## Connect your authentication provider
+## Open the dialog from an existing button
 
 Pass a function that returns `true` only after your app verifies the user. Supply a cancellation handler if your provider can stop a pending request.
 

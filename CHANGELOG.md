@@ -1,3 +1,8 @@
+## 2.1.0
+
+- Added `PrismFaceButton` with required `authenticate` and `onVerified` callbacks and optional cancellation.
+- Added `NawaDemo.connected` to test a verifier without enabling simulated login.
+
 ## 2.0.0
 
 - Removed the built-in `showBiometrics` method and `local_auth` dependency. Pass your app’s verifier to `PrismFaceAuth.show`.

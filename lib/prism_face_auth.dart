@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 part 'src/face_painter.dart';
+part 'src/face_button.dart';
 
 /// Text displayed by [PrismFaceAuth]. Override these strings to localize it.
 class PrismLabels {

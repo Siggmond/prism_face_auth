@@ -1,6 +1,6 @@
 name: prism_face_auth
 description: A Flutter dialog with a rotating 3D face and animated feedback for an authentication callback supplied by your app.
-version: 2.0.0
+version: 2.1.0
 repository: https://github.com/Siggmond/prism_face_auth
 environment:
   sdk: ^3.9.0
