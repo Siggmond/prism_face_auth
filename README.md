@@ -135,6 +135,14 @@ flutter test
 
 The widget tests use mock channel responses. [GitHub Actions](.github/workflows/flutter.yml) also builds Nawa for iPhone, installs a test entry point on an iPhone simulator, and drives enrollment and matching with AppleSimulatorUtils. Simulator events validate the native integration without testing physical TrueDepth hardware. Run on a signed device before shipping.
 
+The [iPhone simulator test run](https://github.com/Siggmond/prism_face_auth/actions/runs/51186246229/job/158093419699) exercised the Nawa button using the native plugin.
+
+| Simulator event | Observed result |
+| --- | --- |
+| No face enrolled | Nawa stayed locked and showed setup instructions. |
+| Matching face | Nawa unlocked. Tapping **Lock Nawa** returned to the login screen. |
+| Nonmatching face | Nawa stayed locked during the retry window. |
+
 ## Credits and licenses
 
 The Dart code is available under the [MIT license](LICENSE). The unmodified [MediaPipe canonical face](third_party/mediapipe/README.md) is distributed under [Apache 2.0](third_party/mediapipe/LICENSE). The example uses [Inter](example/fonts/OFL.txt) under the SIL Open Font License.
