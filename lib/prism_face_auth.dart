@@ -147,7 +147,12 @@ abstract final class PrismFaceAuth {
           minimumScan: minimumScan,
           cancel: () {
             cancel();
-            Navigator.of(context).pop(false);
+            final route = ModalRoute.of<bool>(context)!;
+            if (route.isCurrent) {
+              Navigator.of(context).pop(false);
+            } else if (route.isActive) {
+              Navigator.of(context).removeRoute(route);
+            }
           },
           finish: (accepted) {
             if (cancelled || !context.mounted) return;
@@ -204,7 +209,7 @@ class _Prompt extends StatefulWidget {
   State<_Prompt> createState() => _PromptState();
 }
 
-class _PromptState extends State<_Prompt> {
+class _PromptState extends State<_Prompt> with WidgetsBindingObserver {
   PrismPhase phase = PrismPhase.scanning;
   bool stopped = false;
   Timer? timer;
@@ -215,6 +220,7 @@ class _PromptState extends State<_Prompt> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
     super.dispose();
   }
@@ -222,9 +228,22 @@ class _PromptState extends State<_Prompt> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (active) _run();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The Face ID sheet itself can make the app inactive. Only a real
+    // background transition must discard a pending or just-verified result.
+    if ((state == AppLifecycleState.paused || state == AppLifecycleState.hidden) &&
+        active) {
+      stopped = true;
+      timer?.cancel();
+      widget.cancel();
+    }
   }
 
   Future<void> _run() async {

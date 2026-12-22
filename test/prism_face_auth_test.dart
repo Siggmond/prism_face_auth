@@ -130,6 +130,19 @@ void main() {
     });
   }
 
+  testWidgets('Backgrounding during the success animation discards verification',
+      (tester) async {
+    final context = await host(tester);
+    mockNative(() async => true);
+    final result = PrismFaceAuth.show(context);
+    await advance(tester);
+    expect(find.text('Unlocked'), findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(await result, isFalse);
+  });
+
   testWidgets('Provider exceptions fail closed', (tester) async {
     final context = await host(tester);
     mockNative(() => throw PlatformException(code: 'Unavailable'));

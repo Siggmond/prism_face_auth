@@ -21,6 +21,15 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: Start a Face ID iPhone simulator
+        timeout-minutes: 2
+        run: |
+          if [[ -d /Applications/Xcode_16.4.app ]]; then
+            sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+          fi
+          xcodebuild -version
+          xcrun simctl list runtimes
+          bash tool/check_iphone.sh boot
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
@@ -37,9 +46,20 @@ jobs:
         run: |
           brew tap wix/brew
           brew install wix/brew/applesimutils
-      - name: Check Face ID enrollment, match and nonmatch
-        run: bash tool/check_iphone.sh
+      - name: Install Nawa and grant Face ID in Simulator
+        timeout-minutes: 3
+        run: bash tool/check_iphone.sh install
+      - name: Verify that no enrollment keeps Nawa locked
+        timeout-minutes: 2
+        run: bash tool/check_iphone.sh unenrolled
+      - name: Verify a matching Face ID unlocks Nawa
+        timeout-minutes: 2
+        run: bash tool/check_iphone.sh match
+      - name: Verify a nonmatching face keeps Nawa locked
+        timeout-minutes: 2
+        run: bash tool/check_iphone.sh nonmatch
       - name: Compile for physical iPhone without signing
+        if: ${{ !cancelled() }}
         working-directory: example
         run: flutter build ios --release --no-codesign -t lib/main.dart
   check:
