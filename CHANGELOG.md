@@ -1,3 +1,8 @@
+## 2.0.0
+
+- Removed the built-in `showBiometrics` method and `local_auth` dependency. Pass your app’s verifier to `PrismFaceAuth.show`.
+- Removed biometric permissions and device setup from the Nawa example. Preview success and failure without using a sensor.
+
 ## 1.1.0
 
 - Added PrismFaceAuth.showBiometrics for native iOS and Android verification with local_auth.

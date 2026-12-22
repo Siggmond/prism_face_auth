@@ -1,12 +1,12 @@
 # Prism Face Auth
 
-A Flutter unlock dialog with an animated 3D face. Call the system biometric prompt on iOS or Android, or connect your own verifier.
+A Flutter unlock dialog with an animated 3D face. Your app handles verification. The dialog animates the result.
 
 <p align="center">
   <img src="docs/demo.gif" width="270" alt="Animation preview from the original example, showing the rotating face and success check">
 </p>
 
-The GIF previews the original animation. The Nawa mobile example now requires a successful device biometric check. The system prompt can cover the animation.
+**The 3D face is an animation.** This package does not scan faces, request permissions, inspect device sensors or store biometric data. Try the Nawa demo with simulated outcomes.
 
 ## Install from GitHub
 
@@ -17,47 +17,16 @@ dependencies:
   prism_face_auth:
     git:
       url: https://github.com/Siggmond/prism_face_auth.git
-      ref: v1.1.0
+      ref: v2.0.0
 ```
 
-Requires Flutter 3.35+ and Dart 3.9+. Follow the native setup below for every app that uses the dialog.
+Requires Flutter 3.35+ and Dart 3.9+.
 
-## Unlock with device biometrics
+## Upgrading from 1.1
 
-```dart
-import 'package:flutter/material.dart';
-import 'package:prism_face_auth/prism_face_auth.dart';
+Version 2 removes `PrismFaceAuth.showBiometrics` and the dependency on `local_auth`. Replace calls to that method with `PrismFaceAuth.show` and pass your verification function as `authenticate`. Existing calls to `show` keep working.
 
-Future<void> unlock(BuildContext context, VoidCallback onVerified) async {
-  final verified = await PrismFaceAuth.showBiometrics(
-    context,
-    localizedReason: 'Verify your identity to unlock this app',
-    onError: (code) => debugPrint('Biometric verification failed ($code)'),
-  );
-  if (context.mounted && verified) onVerified();
-}
-```
-
-The [local_auth 2.3 system prompt](https://pub.dev/packages/local_auth/versions/2.3.0) requests biometrics only. The phone chooses an enrolled biometric, which can be Face ID or Touch ID on iOS, or an eligible face or fingerprint sensor on Android. It never accepts a device PIN or pattern as a substitute. Use a generic button label unless you know the available modality.
-
-Rejection, unsupported platforms, cancelled requests, overlapping prompts, missing enrollment and lockouts return `false`. The optional `onError` callback reports plugin error codes. The widget neither accesses the camera nor stores a face template. The moving mesh is an offline visual effect. A successful check verifies a biometric enrolled on this device. Your application handles account authentication, session expiration and access control.
-
-### iOS
-
-Add the following entry inside the top-level dictionary of `ios/Runner/Info.plist`. Adapt and localize the purpose text for your app.
-
-```xml
-<key>NSFaceIDUsageDescription</key>
-<string>Use Face ID to unlock Nawa.</string>
-```
-
-See the [iOS setup](https://pub.dev/packages/local_auth_darwin) and sign the app with your own team in Xcode.
-
-### Android
-
-1. Add `<uses-permission android:name="android.permission.USE_BIOMETRIC" />` directly under `<manifest>` in `android/app/src/main/AndroidManifest.xml`.
-2. Make `MainActivity` extend `io.flutter.embedding.android.FlutterFragmentActivity`.
-3. Use an AppCompat parent such as `Theme.AppCompat.DayNight.NoActionBar` for `LaunchTheme` in both `values` and `values-night`. See the [Android setup](https://pub.dev/packages/local_auth_android).
+If you use device biometrics, add your chosen provider to your own app. Configure its platform permissions, enrollment checks, accepted methods and fallback rules there. Handle account access and session expiry in your app. A face animation alone cannot tell you which sensor verified the user.
 
 ## Connect your authentication provider
 
@@ -122,7 +91,7 @@ The available phases are `scanning`, `processing`, `success` and `failure`.
 
 ## Run Nawa
 
-The [mobile example](example) includes Android and iOS runners. Enroll a biometric on the phone first.
+The [Nawa example](example/lib/main.dart) simulates a login screen. It runs without biometric enrollment. Use sample details only.
 
 ```sh
 git clone https://github.com/Siggmond/prism_face_auth.git
@@ -131,7 +100,7 @@ flutter pub get
 flutter run
 ```
 
-Choose **Unlock with biometrics**. Cancel the system prompt and confirm the app stays locked. Then authenticate and confirm Nawa opens. Tap **Lock Nawa** to repeat. Backgrounding the app locks it again. The web build only previews the animated mesh and offers no unlock action.
+Choose **Preview face animation** to see the success state. Tap **Log out**, enable **Simulate a failed scan** and try again to see the failure state. Both outcomes are simulated. Use your own verification callback in production.
 
 ## Test
 
