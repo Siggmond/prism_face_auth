@@ -1,12 +1,31 @@
 # Prism Face Auth
 
-A Flutter unlock dialog with an animated 3D face. Your app handles verification. The dialog animates the result.
+[![Flutter checks](https://github.com/Siggmond/prism_face_auth/actions/workflows/flutter.yml/badge.svg?branch=main)](https://github.com/Siggmond/prism_face_auth/actions/workflows/flutter.yml)
+[![Release](https://img.shields.io/github/v/release/Siggmond/prism_face_auth)](https://github.com/Siggmond/prism_face_auth/releases/latest)
+[![License](https://img.shields.io/badge/license-MIT-5445E8)](LICENSE)
+
+A Flutter sign-in button with a rotating 3D face. Connect your verification function and the widget handles progress, success, failure and cancellation.
+
+[Install](#install-from-github) · [Connect your app](#add-a-sign-in-button) · [Try Nawa](#run-nawa) · [Changelog](CHANGELOG.md)
 
 <p align="center">
-  <img src="docs/demo.gif" width="270" alt="Animation preview from the original example, showing the rotating face and success check">
+  <img src="docs/demo.gif" width="260" alt="Nawa demo showing the sign-in screen, rotating face mesh and simulated success check">
 </p>
 
-**The 3D face is an animation.** This package does not scan faces, request permissions, inspect device sensors or store biometric data. Try the Nawa demo with simulated outcomes.
+```dart
+PrismFaceButton(
+  authenticate: auth.verify,
+  onVerified: openHome,
+)
+```
+
+**The face is an offline animation.** Your app provides the identity check. The widget never opens the camera, requests biometric permissions or stores face data. The preview above uses simulated results.
+
+| What you need | Flutter API |
+| --- | --- |
+| A ready-made sign-in button | [`PrismFaceButton`](#add-a-sign-in-button) |
+| A dialog launched from your own UI | [`PrismFaceAuth.show`](#open-the-dialog-from-an-existing-button) |
+| Just the animated mesh and status | [`PrismFaceIndicator`](#customize) |
 
 ## Install from GitHub
 
@@ -24,14 +43,22 @@ Requires Flutter 3.35+ and Dart 3.9+.
 
 ## Add a sign-in button
 
-Import `package:prism_face_auth/prism_face_auth.dart` and place this button in your login screen. Replace `auth.verify` and `openHome` with your app’s functions.
+Import the package and connect the button to your login screen. This example accepts the verifier and the action to run after success.
 
 ```dart
-PrismFaceButton(
-  authenticate: auth.verify,
-  onVerified: openHome,
-  label: 'Sign in',
-)
+import 'package:flutter/material.dart';
+import 'package:prism_face_auth/prism_face_auth.dart';
+
+Widget signInButton({
+  required Future<bool> Function() verify,
+  required VoidCallback openHome,
+}) {
+  return PrismFaceButton(
+    authenticate: verify,
+    onVerified: openHome,
+    label: 'Sign in',
+  );
+}
 ```
 
 - `authenticate` must return a `Future<bool>`. Return `true` only when your provider has verified the current user. The button waits for the result and ignores repeated taps while a check is pending.
@@ -130,15 +157,16 @@ Choose **Preview face animation** to see the success state. Tap **Log out**, ena
 
 ## Test
 
-From the repository root, run the following commands.
+Run the same checks as [GitHub Actions](.github/workflows/flutter.yml) from the repository root.
 
 ```sh
 flutter pub get
-dart analyze
+(cd example && flutter pub get)
+dart analyze lib test example/lib example/test
 flutter test
 cd example
-flutter pub get
 flutter test
+flutter build web --release
 ```
 
 ## Credits and licenses

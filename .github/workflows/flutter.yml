@@ -1,0 +1,42 @@
+name: Flutter
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.41.1'
+          cache: true
+      - name: Fetch dependencies
+        run: |
+          flutter pub get
+          (cd example && flutter pub get)
+      - name: Analyze the package and Nawa
+        run: dart analyze lib test example/lib example/test
+      - name: Test the package
+        run: flutter test
+      - name: Test both Nawa modes
+        working-directory: example
+        run: flutter test
+      - name: Build the web demo
+        working-directory: example
+        run: flutter build web --release
