@@ -1,3 +1,10 @@
+## 3.0.0
+
+- Switched authentication to iPhone Face ID through Apple's LocalAuthentication framework. Requires iOS 13+ and `NSFaceIDUsageDescription`.
+- Replaced the custom verifier with the native Face ID flow. Use `reason` and `onFailure` for the system prompt and recovery.
+- Replaced the Nawa login simulation with a Face ID screen and automatic relocking on background.
+- Added an iPhone simulator integration test and an unsigned physical-device build to CI.
+
 ## 2.1.0
 
 - Added `PrismFaceButton` with required `authenticate` and `onVerified` callbacks and optional cancellation.

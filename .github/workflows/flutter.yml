@@ -47,15 +47,18 @@ jobs:
           brew tap wix/brew
           brew install wix/brew/applesimutils
       - name: Install Nawa and grant Face ID in Simulator
+        id: install
         timeout-minutes: 3
         run: bash tool/check_iphone.sh install
       - name: Verify that no enrollment keeps Nawa locked
         timeout-minutes: 2
         run: bash tool/check_iphone.sh unenrolled
       - name: Verify a matching Face ID unlocks Nawa
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 2
         run: bash tool/check_iphone.sh match
       - name: Verify a nonmatching face keeps Nawa locked
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 2
         run: bash tool/check_iphone.sh nonmatch
       - name: Compile for physical iPhone without signing

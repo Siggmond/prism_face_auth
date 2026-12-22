@@ -25,20 +25,27 @@ sleep 5
 exit 0
 fi
 logs=$(mktemp -d)
+data=$(xcrun simctl get_app_container "$device" "$app" data)
+result="$data/tmp/prism-result.txt"
 trap 'xcrun simctl terminate "$device" "$app" 2>/dev/null || true' EXIT
 wait_for() {
   set +x
   for ((i=0; i<42; i++)); do
-    if grep -Fq "$1" "$log"; then return 0; fi
-    if grep -q 'EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK' "$log"; then break; fi
+    if grep -Fq "$1" "$result" "$log"; then return 0; fi
+    if grep -Eq 'EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK|PRISM_ERROR' "$result" "$log"; then break; fi
     sleep 1
   done
   echo "Missing $1"
+  cat "$result"
+  xcrun simctl spawn "$device" log show --last 60s --style compact --predicate 'process == "Runner"' | tail -25 || true
   tail -70 "$log"
   exit 1
 }
 for scenario in "$@"; do
   log="$logs/$scenario.log"
+  : > "$result"
+  : > "$log"
+  echo "$scenario" > "$data/tmp/prism-case.txt"
   enrolled=YES
   if [[ "$scenario" == unenrolled ]]; then enrolled=NO; fi
   applesimutils --byId "$device" --biometricEnrollment "$enrolled"
@@ -55,7 +62,7 @@ for scenario in "$@"; do
     fi
   fi
   wait_for "PRISM_PASS $scenario"
-  grep 'PRISM_' "$log" | head -8
+  grep -h 'PRISM_' "$result" "$log" | head -12
   xcrun simctl terminate "$device" "$app"
   kill "$launcher" 2>/dev/null || true
 done
