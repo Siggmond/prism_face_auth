@@ -2,10 +2,16 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:local_auth/error_codes.dart' as codes;
+import 'package:local_auth/local_auth.dart';
 
 part 'src/face_painter.dart';
+
+/// Failures reported by the device or the platform integration.
+enum PrismAuthError { unavailable, inProgress, notEnrolled, lockedOut, unknown }
 
 /// Text displayed by [PrismFaceAuth]. Override these strings to localize it.
 class PrismLabels {
@@ -27,6 +33,100 @@ enum PrismPhase { scanning, processing, success, failure }
 ///
 /// This does not capture biometric data. Only [authenticate] verifies the user.
 abstract final class PrismFaceAuth {
+  static bool _inProgress = false;
+
+  /// Presents the system biometric prompt on iOS and Android.
+  ///
+  /// The OS selects the enrolled biometric. Device PINs, patterns and
+  /// passcodes are excluded. Only a positive OS result can unlock.
+  /// [onError] receives setup, lockout or platform errors for the host UI.
+  static Future<bool> showBiometrics(
+    BuildContext context, {
+    required String localizedReason,
+    ValueChanged<PrismAuthError>? onError,
+    PrismLabels labels = const PrismLabels(failure: 'Not verified'),
+    Color accent = const Color(0xFF62FA96),
+    Color background = const Color(0xFF090B19),
+    Duration minimumScan = const Duration(milliseconds: 1000),
+  }) async {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.iOS &&
+            defaultTargetPlatform != TargetPlatform.android)) {
+      onError?.call(PrismAuthError.unavailable);
+      return false;
+    }
+    if (_inProgress) {
+      onError?.call(PrismAuthError.inProgress);
+      return false;
+    }
+    if (localizedReason.trim().isEmpty) {
+      throw ArgumentError.value(localizedReason, 'localizedReason',
+          'Provide a reason for unlocking.');
+    }
+    final auth = LocalAuthentication();
+    var pending = false;
+    var cancelled = false;
+    PrismAuthError? issue;
+    _inProgress = true;
+    try {
+      final verified = await show(
+        context,
+        labels: labels,
+        accent: accent,
+        background: background,
+        minimumScan: minimumScan,
+        authenticate: () async {
+          pending = true;
+          try {
+            return await auth.authenticate(
+              localizedReason: localizedReason,
+              options: const AuthenticationOptions(
+                biometricOnly: true,
+                sensitiveTransaction: true,
+                stickyAuth: false,
+                useErrorDialogs: false,
+              ),
+            );
+          } on PlatformException catch (error) {
+            issue = switch (error.code) {
+              codes.notEnrolled ||
+              codes.passcodeNotSet =>
+                PrismAuthError.notEnrolled,
+              codes.lockedOut ||
+              codes.permanentlyLockedOut =>
+                PrismAuthError.lockedOut,
+              codes.notAvailable ||
+              codes.biometricOnlyNotSupported =>
+                PrismAuthError.unavailable,
+              _ => PrismAuthError.unknown,
+            };
+            return false;
+          } catch (_) {
+            issue = PrismAuthError.unknown;
+            return false;
+          } finally {
+            pending = false;
+          }
+        },
+        onCancel: () async {
+          cancelled = true;
+          if (pending) {
+            try {
+              await auth.stopAuthentication();
+            } catch (_) {
+              // The dialog has already rejected the request.
+            }
+          }
+        },
+      );
+      final code = issue;
+      if (!cancelled && code != null && context.mounted) onError?.call(code);
+      return verified;
+    } finally {
+      _inProgress = false;
+    }
+  }
+
   /// Returns true only after [authenticate] returns true. A rejected request,
   /// exception, cancellation or system back returns false.
   ///

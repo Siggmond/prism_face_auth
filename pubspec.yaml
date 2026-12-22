@@ -1,13 +1,14 @@
 name: prism_face_auth
-description: A customizable Flutter authentication dialog with an animated 3D wireframe face, progress ring and result feedback. Bring your own authentication provider.
-version: 1.0.0
+description: A Flutter dialog for native iOS and Android biometrics or a custom verifier, with a rotating 3D face mesh and animated result feedback.
+version: 1.1.0
 repository: https://github.com/Siggmond/prism_face_auth
 environment:
-  sdk: ^3.6.0
-  flutter: ">=3.27.0"
+  sdk: ^3.9.0
+  flutter: ">=3.35.0"
 dependencies:
   flutter:
     sdk: flutter
+  local_auth: ^2.3.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

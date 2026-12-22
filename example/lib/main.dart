@@ -1,19 +1,20 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:prism_face_auth/prism_face_auth.dart';
 
-void main() => runApp(const PrismDemo());
+void main() => runApp(const NawaDemo());
 
 const _blue = Color(0xFF5344E8);
 const _ink = Color(0xFF161839);
 const _navy = Color(0xFF101452);
 
-class PrismDemo extends StatelessWidget {
-  const PrismDemo({super.key});
+class NawaDemo extends StatelessWidget {
+  const NawaDemo({super.key});
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Prism',
+        title: 'Nawa',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme:
@@ -32,31 +33,68 @@ class _Login extends StatefulWidget {
 }
 
 class _LoginState extends State<_Login> with SingleTickerProviderStateMixin {
-  final form = GlobalKey<FormState>();
+  late final AppLifecycleListener _listener;
+  bool _backgrounded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _listener = AppLifecycleListener(onPause: () {
+      _backgrounded = true;
+      transition.reset();
+    });
+  }
+
   late final transition = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1640));
-  bool obscure = true, reject = false, busy = false;
+  bool busy = false;
+  String? message;
 
-  Future<void> _login({bool scan = false}) async {
+  String _error(PrismAuthError code) => switch (code) {
+        PrismAuthError.notEnrolled =>
+          'Set up biometrics in your phone settings, then try again.',
+        PrismAuthError.unavailable =>
+          'No supported biometric sensor on this device.',
+        PrismAuthError.lockedOut =>
+          'Biometrics are locked. Unlock your phone before trying again.',
+        PrismAuthError.inProgress => 'Verification is already in progress.',
+        _ => 'Biometric verification unavailable. Check your device settings.',
+      };
+
+  Future<void> _unlock() async {
     if (busy) return;
-    FocusScope.of(context).unfocus();
-    if (!scan && !form.currentState!.validate()) return;
-    setState(() => busy = true);
-    final verified = !scan ||
-        await PrismFaceAuth.show(context,
-            // Simulated result for this sample only. Replace with your auth provider.
-            authenticate: () async => !reject,
-            minimumScan: const Duration(milliseconds: 2900));
-    if (!mounted) return;
-    if (verified) {
-      form.currentState?.reset();
-      await transition.forward();
+    setState(() {
+      busy = true;
+      message = null;
+      _backgrounded = false;
+    });
+    PrismAuthError? fault;
+    try {
+      final verified = await PrismFaceAuth.showBiometrics(
+        context,
+        localizedReason: 'Verify your identity to unlock Nawa',
+        onError: (code) => fault = code,
+      );
+      if (!mounted ||
+          _backgrounded ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      if (verified) {
+        await transition.forward().orCancel;
+      } else {
+        message = fault == null ? 'Nawa is still locked.' : _error(fault!);
+      }
+    } on TickerCanceled {
+      // The phone went to the background while the welcome screen opened.
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
-    if (mounted) setState(() => busy = false);
   }
 
   @override
   void dispose() {
+    _listener.dispose();
     transition.dispose();
     super.dispose();
   }
@@ -99,7 +137,7 @@ class _LoginState extends State<_Login> with SingleTickerProviderStateMixin {
                 children: [
                   _Mark(size: 112),
                   SizedBox(height: 20),
-                  Text('Prism',
+                  Text('Nawa',
                       style: TextStyle(
                           color: Colors.white,
                           fontSize: 32,
@@ -113,7 +151,7 @@ class _LoginState extends State<_Login> with SingleTickerProviderStateMixin {
                   child: TextButton(
                 onPressed: busy ? null : () => transition.reverse(),
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
-                child: const Text('Log out'),
+                child: const Text('Lock Nawa'),
               ))),
         ],
       ));
@@ -137,7 +175,7 @@ class _LoginState extends State<_Login> with SingleTickerProviderStateMixin {
                           child: Row(children: [
                             _Mark(size: 29),
                             SizedBox(width: 8),
-                            Text('Prism',
+                            Text('Nawa',
                                 style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 20,
@@ -155,7 +193,10 @@ class _LoginState extends State<_Login> with SingleTickerProviderStateMixin {
                                 fontWeight: FontWeight.w500,
                                 letterSpacing: -1.6))),
                     const SizedBox(height: 5),
-                    const Text('Pick up right where you left off.',
+                    const Text(
+                        kIsWeb
+                            ? 'Animation preview'
+                            : 'Verify your identity to continue.',
                         style:
                             TextStyle(color: Color(0xFFCDCEF3), fontSize: 14)),
                     const SizedBox(height: 28),
@@ -170,131 +211,62 @@ class _LoginState extends State<_Login> with SingleTickerProviderStateMixin {
               color: Colors.white,
               child: SafeArea(
                   top: false,
-                  child: Form(
-                      key: form,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TextFormField(
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            autocorrect: false,
-                            decoration:
-                                _field('Email', Icons.mail_outline_rounded),
-                            validator: (v) => (v ?? '').contains('@')
-                                ? null
-                                : 'Enter a sample email',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (kIsWeb) ...[
+                        const Center(
+                            child: PrismFaceIndicator(
+                          phase: PrismPhase.scanning,
+                          accent: _blue,
+                          size: 156,
+                        )),
+                        const SizedBox(height: 16),
+                        const Text(
+                            'Preview only. Run Nawa on Android or iOS to use device biometrics.',
+                            textAlign: TextAlign.center),
+                      ] else ...[
+                        const Icon(Icons.lock_outline_rounded,
+                            color: _blue, size: 42),
+                        const SizedBox(height: 18),
+                        const Text('Nawa is locked',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w600,
+                                color: _ink)),
+                        const SizedBox(height: 12),
+                        const Text(
+                            'Use the face or fingerprint registered on this phone.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: Color(0xFF555878), height: 1.5)),
+                        const SizedBox(height: 30),
+                        FilledButton.icon(
+                          onPressed: busy ? null : _unlock,
+                          style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 56),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16))),
+                          icon: const PrismFaceIcon(color: Colors.white),
+                          label: const Text('Unlock with biometrics'),
+                        ),
+                        if (message != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 20),
+                            child: Semantics(
+                                liveRegion: true,
+                                child: Text(message!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(color: _ink))),
                           ),
-                          const SizedBox(height: 14),
-                          TextFormField(
-                            obscureText: obscure,
-                            enableSuggestions: false,
-                            autocorrect: false,
-                            onFieldSubmitted: (_) => _login(),
-                            validator: (v) => (v ?? '').isEmpty
-                                ? 'Enter a sample password'
-                                : null,
-                            decoration:
-                                _field('Password', Icons.lock_outline_rounded)
-                                    .copyWith(
-                                        suffixIcon: IconButton(
-                              tooltip:
-                                  obscure ? 'Show password' : 'Hide password',
-                              onPressed: () =>
-                                  setState(() => obscure = !obscure),
-                              icon: Icon(
-                                  obscure
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  size: 20,
-                                  color: const Color(0xFF76788F)),
-                            )),
-                          ),
-                          const SizedBox(height: 24),
-                          DecoratedBox(
-                              decoration: BoxDecoration(
-                                  gradient: const LinearGradient(colors: [
-                                    Color(0xFF7051FA),
-                                    Color(0xFF403EE1)
-                                  ]),
-                                  borderRadius: BorderRadius.circular(15),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                        color: Color(0x335344E8),
-                                        blurRadius: 18,
-                                        offset: Offset(0, 7))
-                                  ]),
-                              child: TextButton(
-                                  onPressed: _login,
-                                  style: TextButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      minimumSize: const Size(0, 55),
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(15))),
-                                  child: const Text('Log in',
-                                      style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600)))),
-                          const SizedBox(height: 13),
-                          OutlinedButton.icon(
-                              onPressed: () => _login(scan: true),
-                              style: OutlinedButton.styleFrom(
-                                  foregroundColor: _ink,
-                                  minimumSize: const Size(0, 55),
-                                  side: const BorderSide(
-                                      color: Color(0xFFD8D9EB)),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(15))),
-                              icon: const PrismFaceIcon(color: _blue),
-                              label: const Text('Continue with Face ID',
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600))),
-                          const SizedBox(height: 28),
-                          const Row(children: [
-                            Expanded(child: Divider(color: Color(0xFFE7E7F1))),
-                            Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 14),
-                                child: Text('Demo mode',
-                                    style: TextStyle(
-                                        color: Color(0xFF686B83),
-                                        fontSize: 13))),
-                            Expanded(child: Divider(color: Color(0xFFE7E7F1)))
-                          ]),
-                          SwitchListTile.adaptive(
-                              contentPadding: EdgeInsets.zero,
-                              title: const Text('Simulate a failed scan',
-                                  style: TextStyle(fontSize: 14, color: _ink)),
-                              value: reject,
-                              onChanged: (value) =>
-                                  setState(() => reject = value)),
-                          const Text(
-                              'Use sample details only. No camera or account required.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.5,
-                                  color: Color(0xFF676A84))),
-                        ],
-                      ))),
+                      ]
+                    ],
+                  )),
             )),
       ]));
     });
   }
-
-  InputDecoration _field(String label, IconData icon) => InputDecoration(
-        hintText: label,
-        hintStyle: const TextStyle(color: Color(0xFF76788F), fontSize: 15),
-        prefixIcon: Icon(icon, color: _blue, size: 21),
-        prefixIconConstraints: const BoxConstraints(minWidth: 52),
-        filled: true,
-        fillColor: const Color(0xFFFAFAFE),
-        enabledBorder: OutlineInputBorder(
-            borderSide: const BorderSide(color: Color(0xFFE5E5F1)),
-            borderRadius: BorderRadius.circular(15)),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
-      );
 }
 
 class _Sheet extends CustomClipper<Path> {

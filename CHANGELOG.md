@@ -1,3 +1,9 @@
+## 1.1.0
+
+- Added PrismFaceAuth.showBiometrics for native iOS and Android verification with local_auth.
+- Added native Nawa runners and a device-only unlock flow. The web preview only shows the animation.
+- Kept the custom verifier API. Updated the Flutter and Dart minimum versions.
+
 ## 1.0.0
 
 - Added the dialog, standalone face indicator and button icon.
