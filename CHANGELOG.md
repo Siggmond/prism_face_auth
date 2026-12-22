@@ -4,6 +4,12 @@
 - Shortened the transition to the result from 980 to 720 ms. Reduce Motion skips the animation.
 - The Face ID policy and public API are unchanged.
 
+## 3.2.0
+
+- Starts the confirmation phase from a complete circle instead of morphing the
+  face into the circle.
+- Added a Blender reference scene and a rendered circle-to-check preview.
+
 ## 3.0.0
 
 - Switched authentication to iPhone Face ID through Apple's LocalAuthentication framework. Requires iOS 13+ and `NSFaceIDUsageDescription`.

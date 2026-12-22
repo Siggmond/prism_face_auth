@@ -82,16 +82,14 @@ class _FacePainter extends CustomPainter {
       _drawSeal(canvas, t);
       return;
     }
-    final collapse = scanning
-        ? 0.0
-        : processing
-        ? _smooth((t - .06) / .79)
-        : 1.0;
+    if (phase == PrismPhase.processing) {
+      _drawSeal(canvas, t * .72);
+      return;
+    }
+    final collapse = scanning ? 0.0 : 1.0;
     final color = failed ? Color.lerp(accent, error, _smooth(t * 3))! : accent;
     final time = reduced
         ? 2.2
-        : processing
-        ? lastScanTime
         : (clock.lastElapsedDuration?.inMicroseconds ?? 0) / 1e6;
     final intro = mesh == null ? 0.0 : _smooth((time - .34) / .46);
     final radius = 86 - 29 * collapse;

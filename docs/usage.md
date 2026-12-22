@@ -50,3 +50,7 @@ const PrismFaceIndicator(
 ```
 
 The available phases are `scanning`, `processing`, `success` and `failure`.
+
+The success phase starts from a complete circle. It does not replay the face
+scan. The ring glow and checkmark are drawn by the Flutter painter, so they
+continue to work with Reduce Motion and custom labels.

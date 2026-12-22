@@ -19,7 +19,7 @@ dependencies:
   prism_face_auth:
     git:
       url: https://github.com/Siggmond/prism_face_auth.git
-      ref: v3.1.0
+      ref: v3.2.0
 ```
 
 In `ios/Runner/Info.plist`, put the following inside the main `<dict>`. Write a reason that makes sense for your app. iOS shows it when it asks for permission.
@@ -73,6 +73,11 @@ Use it to unlock an existing session. Your app still decides who owns that sessi
 [Run Nawa](example/README.md) · [Handle errors and customize the dialog](docs/usage.md) · [Release notes](CHANGELOG.md)
 
 If you need your own verifier or support for other platforms, use [v2.1.0](https://github.com/Siggmond/prism_face_auth/tree/v2.1.0).
+
+The confirmation motion has a small Blender reference scene in
+[tool/blender_circle_check.py](tool/blender_circle_check.py). It starts with the
+ring already present, then draws the check. The Flutter painter follows the same
+timing so the production dialog stays interactive. [Watch the Blender render](docs/face-id-circle-check.mp4).
 
 ## Credits
 
