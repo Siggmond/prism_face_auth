@@ -116,7 +116,11 @@ class _LoginState extends State<_Login>
                       child: Opacity(opacity: 1 - value / .12, child: child),
                     ),
                   if (value > 0 && value < .88)
-                    IgnorePointer(child: CustomPaint(painter: _Ribbon(value))),
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: _Ribbon(value, MediaQuery.paddingOf(context)),
+                      ),
+                    ),
                   if (value > .67) _welcome((value - .67) / .33),
                 ],
               );
@@ -416,8 +420,9 @@ class _Waves extends CustomPainter {
 // The ribbon starts under the checkmark, curls around it and feeds into
 // the lower half of the Nawa mark. Coordinates are relative to the badge.
 class _Ribbon extends CustomPainter {
-  const _Ribbon(this.progress);
+  const _Ribbon(this.progress, this.insets);
   final double progress;
+  final EdgeInsets insets;
 
   static const colors = [
     Color(0xff4140e1),
@@ -431,7 +436,16 @@ class _Ribbon extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero) - const Offset(0, 39);
+    // The dialog is centered inside SafeArea. Start there, then settle
+    // on the logo's centerline once the check has shrunk away.
+    final shift = Offset(
+      (insets.left - insets.right) / 2,
+      (insets.top - insets.bottom) / 2,
+    );
+    final center =
+        size.center(Offset.zero) -
+        const Offset(0, 39) +
+        shift * (1 - ease((progress - .19) / .4));
     final scale = math.min(size.width / 390, size.height / 640);
     canvas.translate(center.dx, center.dy);
     canvas.scale(scale);
@@ -486,7 +500,7 @@ class _Ribbon extends CustomPainter {
     }
     final badge = 1 - ease((t - .09) / .34);
     if (badge > 0) {
-      canvas.scale(badge / scale);
+      canvas.scale(badge * (194 / 200) / scale);
       canvas.drawCircle(
         Offset.zero,
         56,
@@ -499,19 +513,20 @@ class _Ribbon extends CustomPainter {
       );
       canvas.drawPath(
         Path()
-          ..moveTo(-25, 0)
-          ..lineTo(-7, 18)
-          ..lineTo(27, -20),
+          ..moveTo(-26, 0)
+          ..lineTo(-7.5, 18.5)
+          ..lineTo(28, -20),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = 8
+          ..strokeWidth = 8.4
           ..color = const Color(0xff08172b),
       );
     }
   }
 
   @override
-  bool shouldRepaint(_Ribbon oldDelegate) => progress != oldDelegate.progress;
+  bool shouldRepaint(_Ribbon oldDelegate) =>
+      progress != oldDelegate.progress || insets != oldDelegate.insets;
 }

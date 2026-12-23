@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a problem with the plugin or the Nawa example.
+body:
+  - type: markdown
+    attributes:
+      value: Please remove private logs, account details and any images of faces before posting.
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include a small code sample or the steps you followed in Nawa.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the FaceIdFailure value if you received one.
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Device and versions
+      description: Include the package version or commit, Flutter version, iOS version and iPhone model. Mention if you used Simulator.
+    validations:
+      required: true

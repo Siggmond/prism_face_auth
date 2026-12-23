@@ -1,12 +1,39 @@
-# Prism Face Auth
-
-A Face ID button for Flutter apps on iPhone. Once iOS confirms a match, the button draws a checkmark and calls `onVerified`.
+<h1 align="center">Prism Face Auth</h1>
 
 <p align="center">
-  <img src="docs/demo.gif" width="258" alt="Nawa unlocks and a ribbon curls out of the green checkmark into the Nawa logo">
+  A Flutter button that unlocks your app with Face ID on iPhone.
 </p>
 
-This recording of [Nawa](example) uses a simulated match. On your iPhone, the system Face ID sheet can cover part of the animation.
+<p align="center">
+  <a href="https://github.com/Siggmond/prism_face_auth/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Siggmond/prism_face_auth?label=release&amp;color=6256e8"></a>
+  <a href="https://github.com/Siggmond/prism_face_auth/actions/workflows/flutter.yml"><img alt="Flutter tests and iPhone simulator" src="https://github.com/Siggmond/prism_face_auth/actions/workflows/flutter.yml/badge.svg?branch=main"></a>
+  <a href="pubspec.yaml"><img alt="Flutter 3.35 or later" src="https://img.shields.io/badge/Flutter-3.35%2B-087fbf?logo=flutter&amp;logoColor=white"></a>
+  <a href="ios/prism_face_auth.podspec"><img alt="iOS 13 or later" src="https://img.shields.io/badge/iOS-13%2B-252a34?logo=apple&amp;logoColor=white"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-208264"></a>
+</p>
+
+<p align="center">
+  <a href="#add-it-to-your-app">Install</a> ·
+  <a href="example/README.md">Run Nawa</a> ·
+  <a href="docs/usage.md">Customize</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Siggmond/prism_face_auth/raw/refs/heads/main/docs/nawa.mp4"><img src="docs/nawa.webp" width="240" alt="Nawa unlocks and a ribbon curls out of the green checkmark into the Nawa logo"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/Siggmond/prism_face_auth/raw/refs/heads/main/docs/nawa.mp4">Full demo (MP4)</a> · <a href="example/lib/main.dart">View the Flutter code</a><br>
+  <sub>Nawa uses a simulated match in this recording. The system Face ID prompt appears on a real iPhone.</sub>
+</p>
+
+Tap the button and iOS checks Face ID. Once iOS confirms a match, the green checkmark draws and `onVerified` runs. You decide what opens next.
+
+| If you want to… | Use |
+| --- | --- |
+| Add a ready-made button | [`PrismFaceButton`](#use-the-button) |
+| Keep your own button and open the dialog | [`PrismFaceAuth.show`](#use-your-own-button) |
+| Draw the face without starting Face ID | [`PrismFaceIndicator`](docs/usage.md#use-just-the-animation) |
 
 ## Add it to your app
 
@@ -45,7 +72,9 @@ Widget unlockNotes(VoidCallback showNotes) {
 }
 ```
 
-Already have a button? Call the dialog from its `onPressed` handler.
+## Use your own button
+
+Call the dialog from an async `onPressed` handler.
 
 ```dart
 final unlocked = await PrismFaceAuth.show(
@@ -58,7 +87,7 @@ if (context.mounted && unlocked) {
 }
 ```
 
-## A note on timing
+## When should I navigate?
 
 The Face ID request starts as soon as the dialog appears. The animation runs for at least 2.2 seconds before the result appears. If that feels long for something you open often, pass `minimumScan: Duration.zero`. The dialog still waits for iOS.
 
@@ -70,7 +99,7 @@ When you're using the button, navigate in `onVerified`. That way the checkmark f
 
 Use it to unlock an existing session. Your app still decides who owns that session and when it expires. Cancelling, leaving the app during the check, or failing Face ID keeps the screen locked. There's no Touch ID or passcode fallback.
 
-[Run Nawa](example/README.md) · [Handle errors and customize the dialog](docs/usage.md) · [Release notes](CHANGELOG.md)
+Pass an `onFailure` callback to show a useful message when Face ID is locked out or hasn't been set up. The [failure guide](docs/usage.md#when-face-id-fails) covers each result.
 
 If you need your own verifier or support for other platforms, use [v2.1.0](https://github.com/Siggmond/prism_face_auth/tree/v2.1.0).
 
@@ -80,6 +109,10 @@ The green check belongs to the widget. The ribbon that curls out of it belongs t
 
 [Watch the motion study](docs/face-id-circle-check.mp4) · [Open the Blender file](docs/face-id-circle-check.blend) · [Rebuild the scene](tool/blender_circle_check.py)
 
-## Credits
+## Contributing
+
+Found a problem? [Open an issue](https://github.com/Siggmond/prism_face_auth/issues/new/choose) with a small example. The [contributing guide](CONTRIBUTING.md) covers local tests, simulator checks and changes to the animation.
+
+## License and credits
 
 [MIT](LICENSE) for the code. The [MediaPipe face mesh](third_party/mediapipe/README.md) is licensed under [Apache 2.0](third_party/mediapipe/LICENSE). Nawa uses [Inter](example/fonts/OFL.txt).

@@ -12,10 +12,14 @@ void main() {
     progress.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
     debugPrint(line);
   }
+
   report('PRISM_START');
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  final scenario = Platform.environment['PRISM_CASE'] ??
-      File('${Directory.systemTemp.path}/prism-case.txt').readAsStringSync().trim();
+  final scenario =
+      Platform.environment['PRISM_CASE'] ??
+      File(
+        '${Directory.systemTemp.path}/prism-case.txt',
+      ).readAsStringSync().trim();
   report('PRISM_READY $scenario');
   testWidgets('iPhone Face ID: $scenario', (tester) async {
     await tester.pumpWidget(const NawaDemo());
@@ -43,7 +47,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       if (target.evaluate().isEmpty) {
-        final screen = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).join(' ');
+        final screen = tester
+            .widgetList<Text>(find.byType(Text))
+            .map((t) => t.data)
+            .join(' ');
         report('PRISM_ERROR $scenario $screen');
       }
       expect(target, findsOneWidget);
