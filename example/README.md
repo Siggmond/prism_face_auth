@@ -41,10 +41,10 @@ From `example/`, run `flutter test --dart-define=RECORD=true test/demo_test.dart
 
 In `lib/main.dart`, `_Waves` paints the login header and `_Ribbon` draws the transition after verification. The ribbon follows a Bézier path relative to the checkmark. Its head and tail travel at different speeds.
 
-The [Blender scene](../docs/face-id-circle-check.blend) uses the same guide. Open it in Blender 5.3 and scrub the timeline from frame 28 to 61. To render the saved scene from the repository root, run the following command.
+The [Blender scene](../doc/face-id-circle-check.blend) uses the same guide. Open it in Blender 5.3 and scrub the timeline from frame 28 to 61. To render the saved scene from the repository root, run the following command.
 
 ```sh
-blender -b docs/face-id-circle-check.blend -P tool/blender_render.py
+blender -b doc/face-id-circle-check.blend -P tool/blender_render.py
 ```
 
 The PNG sequence lands in `build/nawa-reference/`. To regenerate the scene itself, edit the guide in `tool/blender_circle_check.py` and run `blender -b -P tool/blender_circle_check.py`. This overwrites the saved scene.

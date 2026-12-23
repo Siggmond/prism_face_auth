@@ -160,6 +160,6 @@ for top in [True,False]:
 for name,frame in [("Confirm",1),("Release",28),("Orbit",43),("Nawa",61)]:
     scene.timeline_markers.new(name, frame=frame)
 scene.frame_set(1)
-bpy.ops.wm.save_as_mainfile(filepath=str(root / 'docs' / 'face-id-circle-check.blend'), compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(root / 'doc' / 'face-id-circle-check.blend'), compress=True)
 scene.render.filepath = str(output / "frame_")
 bpy.ops.render.render(animation=True)

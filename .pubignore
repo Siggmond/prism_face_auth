@@ -1,0 +1,21 @@
+# Pub uses this file instead of .gitignore. Keep the build exclusions in sync.
+.dart_tool/
+build/
+.pub/
+.pub-cache/
+.flutter-plugins*
+.idea/
+.vscode/
+*.iml
+.DS_Store
+pubspec.lock
+coverage/
+frames/
+# Leftover Gradle files from the 2.x sample.
+/example/android/
+*.blend[0-9]*
+
+# Download the motion studies and videos from GitHub.
+/doc/*.mp4
+/doc/*.blend
+/doc/*.gif
