@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = 'prism_face_auth'
-  s.version = '3.2.0'
+  s.version = '3.3.0'
   s.summary = 'Face ID for iPhone with an animated Flutter dialog.'
   s.homepage = 'https://github.com/Siggmond/prism_face_auth'
   s.license = { :type => 'MIT', :file => '../LICENSE' }

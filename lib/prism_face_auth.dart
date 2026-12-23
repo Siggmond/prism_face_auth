@@ -9,7 +9,7 @@ part 'src/face_painter.dart';
 part 'src/face_button.dart';
 part 'src/confirmation.dart';
 
-const _gatherDuration = Duration(milliseconds: 720);
+const _processingDuration = Duration(milliseconds: 420);
 const _confirmationDuration = Duration(milliseconds: 820);
 
 /// Text displayed by [PrismFaceAuth]. Override these strings to localize it.
@@ -130,6 +130,9 @@ abstract final class PrismFaceAuth {
           ? Duration.zero
           : const Duration(milliseconds: 290),
       transitionBuilder: (_, animation, secondary, child) {
+        if (verified && animation.status == AnimationStatus.reverse) {
+          return FadeTransition(opacity: animation, child: child);
+        }
         final curve = animation.drive(CurveTween(curve: Curves.easeOutCubic));
         return FadeTransition(
           opacity: curve,
@@ -275,7 +278,7 @@ class _PromptState extends State<_Prompt> with WidgetsBindingObserver {
       return;
     }
     setState(() => phase = PrismPhase.processing);
-    timer = Timer(reduced ? Duration.zero : _gatherDuration, () {
+    timer = Timer(reduced ? Duration.zero : _processingDuration, () {
       if (!active) return;
       setState(() => phase = result ? PrismPhase.success : PrismPhase.failure);
       timer = Timer(
@@ -402,7 +405,6 @@ class _IndicatorState extends State<PrismFaceIndicator>
     with SingleTickerProviderStateMixin {
   late final _clock = AnimationController(vsync: this);
   bool? reduced;
-  double _lastScanTime = 0;
 
   @override
   void didChangeDependencies() {
@@ -417,10 +419,6 @@ class _IndicatorState extends State<PrismFaceIndicator>
   @override
   void didUpdateWidget(PrismFaceIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.phase == PrismPhase.scanning &&
-        widget.phase == PrismPhase.processing) {
-      _lastScanTime = (_clock.lastElapsedDuration?.inMicroseconds ?? 0) / 1e6;
-    }
     if (widget.phase != oldWidget.phase) _start();
   }
 
@@ -428,7 +426,7 @@ class _IndicatorState extends State<PrismFaceIndicator>
     _clock.stop();
     _clock.duration = switch (widget.phase) {
       PrismPhase.scanning => const Duration(milliseconds: 4400),
-      PrismPhase.processing => _gatherDuration,
+      PrismPhase.processing => _processingDuration,
       PrismPhase.success => _confirmationDuration,
       PrismPhase.failure => const Duration(milliseconds: 480),
     };
@@ -456,7 +454,6 @@ class _IndicatorState extends State<PrismFaceIndicator>
             widget.errorColor,
             reduced!,
             snapshot.data,
-            _lastScanTime,
           ),
         ),
       ),

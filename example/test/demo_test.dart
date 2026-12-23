@@ -56,7 +56,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 180));
       });
       await tester.pump();
-      for (int i = 1; i <= 168; i++) {
+      for (int i = 1; i <= 176; i++) {
         await tester.pump(const Duration(milliseconds: 33));
         if (i == 54) {
           expect(find.text('Scanning'), findsOneWidget);
@@ -71,7 +71,7 @@ void main() {
             isNotNull,
           );
         }
-        if (i == 107) expect(find.text('Unlocked'), findsOneWidget);
+        if (i == 100) expect(find.text('Unlocked'), findsOneWidget);
         await capture(i);
       }
       await tester.pumpAndSettle();

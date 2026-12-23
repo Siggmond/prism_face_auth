@@ -4,6 +4,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_example/main.dart';
 
 void main() {
+  testWidgets('A rejected Face ID check never starts the welcome transition', (
+    tester,
+  ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.siggmond/prism_face_id'),
+          (call) async => 'rejected',
+        );
+    await tester.pumpWidget(const NawaDemo());
+    await tester.tap(find.text('Unlock with Face ID'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2200));
+    expect(find.text('Processing'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 420));
+    expect(find.text('Not recognized'), findsOneWidget);
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Unlocked'), findsNothing);
+      expect(find.text('Lock Nawa'), findsNothing);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Unlock with Face ID'), findsOneWidget);
+  });
+
   for (final status in [
     'unsupported',
     'notEnrolled',

@@ -1,14 +1,20 @@
-## 3.1.0
+## 3.3.0
 
-- The mesh now gathers into a ring from the last visible angle of the face. The checkmark draws over a filled circle and settles before the dialog closes.
-- Shortened the transition to the result from 980 to 720 ms. Reduce Motion skips the animation.
-- The Face ID policy and public API are unchanged.
+- Fixed a checkmark appearing during processing, including on failed attempts. The neutral ring now lasts 420 ms and the check draws once, only on success.
+- In Nawa, the ribbon leaves the green circle and curls into the logo. The header fades in place. Reduce Motion skips the ribbon.
+- Added the full Blender motion study and refreshed the in-app recording.
 
 ## 3.2.0
 
 - Starts the confirmation phase from a complete circle instead of morphing the
   face into the circle.
 - Added a Blender reference scene and a rendered circle-to-check preview.
+
+## 3.1.0
+
+- The mesh now gathers into a ring from the last visible angle of the face. The checkmark draws over a filled circle and settles before the dialog closes.
+- Shortened the transition to the result from 980 to 720 ms. Reduce Motion skips the animation.
+- The Face ID policy and public API are unchanged.
 
 ## 3.0.0
 

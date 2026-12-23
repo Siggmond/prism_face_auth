@@ -1,124 +1,165 @@
-"""Render the Face ID confirmation motion used as the visual reference.
-
-Run with Blender 5.x:
-    blender -b --python tool/blender_circle_check.py
-"""
-import bpy
+"""Blender 5.x. Run from the project root with blender -b -P tool/blender_circle_check.py."""
 import math
-import os
-from mathutils import Vector
+from pathlib import Path
+import bpy
+from mathutils import Vector, geometry
 
-FPS = 30
-FRAMES = 54
-OUT = "//build/blender-circle/frame_"
-os.makedirs(bpy.path.abspath("//build/blender-circle"), exist_ok=True)
-
+root = Path(__file__).resolve().parents[1]
+output = root / "build" / "nawa-reference"
+output.mkdir(exist_ok=True, parents=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
-scene.render.engine = "BLENDER_EEVEE"
-scene.render.resolution_x = 720
-scene.render.resolution_y = 720
-scene.render.resolution_percentage = 50
-scene.render.fps = FPS
-scene.frame_start = 1
-scene.frame_end = FRAMES
-scene.render.image_settings.file_format = "PNG"
-scene.render.filepath = OUT
-scene.world = bpy.data.worlds.new("Face ID world")
-scene.world.color = (0.004, 0.008, 0.025)
+scene.world = bpy.data.worlds.new("Midnight")
+scene.world.color = (.006, .012, .085)
+scene.render.engine = "BLENDER_WORKBENCH"
+scene.display.shading.light = 'FLAT'
+scene.display.shading.color_type = 'MATERIAL'
+scene.display.shading.background_type = 'WORLD'
+scene.display.shading.show_specular_highlight = False
+scene.display.render_aa = '8'
+scene.view_settings.view_transform = "Standard"
+scene.render.resolution_x = 600
+scene.render.resolution_y = 600
+scene.render.resolution_percentage = 100
+scene.render.image_settings.file_format = 'PNG'
+scene.render.fps = 30
+scene.frame_start, scene.frame_end = 1, 72
+scene.render.filepath = "//../build/nawa-reference/frame_"
 
-def material(name, color, emission=0):
-    mat = bpy.data.materials.new(name)
-    mat.diffuse_color = (*color, 1)
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs["Base Color"].default_value = (*color, 1)
-    bsdf.inputs["Roughness"].default_value = .24
-    if emission:
-        bsdf.inputs["Emission Color"].default_value = (*color, 1)
-        bsdf.inputs["Emission Strength"].default_value = emission
-    return mat
+def mat(name, rgb):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*rgb, 1)
+    return m
 
-green = material("Face ID green", (.17, 1.0, .56), 4.5)
-white = material("Check white", (.8, 1.0, .95), 3.0)
-dark = material("Check dark", (.005, .025, .04), .3)
+mint = mat("Mint", (.105, .94, .37))
+ink = mat("Ink", (.003, .009, .026))
+navy = mat("Navy", (.006, .012, .085))
+white = mat("Pearl", (.98, .99, 1))
+colors = [mat(str(i), rgb) for i, rgb in enumerate([
+    (.052, .051, .76), (.117, .22, 1), (.08, .83, .99), (.39, .29, 1), (.82, .31, 1)
+])]
 
-def curve(name, points, bevel, mat):
-    c = bpy.data.curves.new(name, "CURVE")
-    c.dimensions = "3D"
-    c.bevel_depth = bevel
-    c.bevel_resolution = 3
-    spl = c.splines.new("POLY")
-    spl.points.add(len(points) - 1)
-    for p, co in zip(spl.points, points):
-        p.co = (*co, 1)
-    obj = bpy.data.objects.new(name, c)
-    bpy.context.collection.objects.link(obj)
-    obj.data.materials.append(mat)
-    return obj
+def obj(name, vertices, faces, materials):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    ob = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(ob)
+    for m in materials:
+        mesh.materials.append(m)
+    return ob
 
-ring = bpy.data.curves.new("Face ID ring", "CURVE")
-ring.dimensions = "3D"
-ring.bevel_depth = .028
-ring.bevel_resolution = 4
-ring.resolution_u = 64
-ring.splines.new("BEZIER")
-spl = ring.splines[0]
-spl.bezier_points.add(63)
-for i, p in enumerate(spl.bezier_points):
-    a = math.tau * i / 64
-    p.co = (math.cos(a) * 2.25, math.sin(a) * 2.25, 0)
-    p.handle_left_type = "AUTO"
-    p.handle_right_type = "AUTO"
-ring_obj = bpy.data.objects.new("Face ID ring", ring)
-bpy.context.collection.objects.link(ring_obj)
-ring.materials.append(green)
+def scale(ob, factor, frame):
+    ob.scale = (factor,) * 3
+    ob.keyframe_insert("scale", frame=frame)
 
-halo = bpy.data.meshes.new("halo mesh")
-halo_obj = bpy.data.objects.new("halo", halo)
-bpy.context.collection.objects.link(halo_obj)
-bpy.ops.mesh.primitive_torus_add(major_radius=2.25, minor_radius=.045, major_segments=96, minor_segments=10)
-halo_obj = bpy.context.object
-halo_obj.name = "Halo ring"
-halo_obj.data.materials.append(green)
+bpy.ops.object.camera_add(location=(0, 0, 12))
+scene.camera = bpy.context.object
+scene.camera.data.type = 'ORTHO'
+scene.camera.data.ortho_scale = 5.7
+bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, -1))
+bpy.context.object.data.materials.append(navy)
+bpy.ops.mesh.primitive_cylinder_add(vertices=160, radius=.56, depth=.06, location=(0,0,.42))
+badge = bpy.context.object
+badge.name = 'Confirmed'
+badge.data.materials.append(mint)
+for frame, factor in [(1,.98),(11,1.065),(18,1),(30,1),(43,0)]:
+    scale(badge, factor, frame)
 
-check_a = curve("check shadow", [(-.95, .0, .11), (-.23, -.72, .11), (1.08, .75, .11)], .14, dark)
-check_b = curve("check highlight", [(-.95, .0, .14), (-.23, -.72, .14), (1.08, .75, .14)], .075, white)
+# Trim a rounded stroke rather than scaling the entire tick from its centre.
+curve = bpy.data.curves.new("Checkmark", "CURVE")
+curve.dimensions = '3D'
+curve.bevel_depth, curve.bevel_resolution = .043, 5
+curve.use_fill_caps = True
+curve.bevel_factor_mapping_end = 'SPLINE'
+line = curve.splines.new("POLY")
+line.points.add(2)
+for p, xy in zip(line.points,[(-.26,0),(-.075,-.185),(.28,.20)]):
+    p.co = (*xy, .08, 1)
+tick = bpy.data.objects.new("Tick",curve)
+scene.collection.objects.link(tick)
+curve.materials.append(ink)
+tick.parent = badge
+for frame, value in [(1,0),(3,0),(15,1)]:
+    curve.bevel_factor_end = value
+    curve.keyframe_insert("bevel_factor_end",frame=frame)
 
-for obj in [ring_obj, halo_obj, check_a, check_b]:
-    obj.scale = (0.90, 0.90, 0.90) if obj in [ring_obj, halo_obj] else (0.01, 0.01, 0.01)
-    obj.keyframe_insert("scale", frame=1)
-    obj.scale = (1.0, 1.0, 1.0)
-    obj.keyframe_insert("scale", frame=14 if obj in [ring_obj, halo_obj] else 16)
+# Each Bezier segment matches the Flutter guide in logical pixels.
+guide = [(0,0), (-44,-10),(-150,-71),(-132,-162),
+         (-106,-292),(126,-226),(149,-28),(173,179),(-82,198),(-109,70),
+         (-125,-12),(-26,-67),(38,-29),(81,2),(20,38),(-29,26),
+         (-8,25),(12,5),(30,2)]
+path = []
+for i in range(0,len(guide)-1,3):
+    controls = [Vector((x/100,-y/100,0)) for x,y in guide[i:i+4]]
+    path.extend(geometry.interpolate_bezier(*controls,101)[:-1])
+path.append(controls[-1])
+lengths=[0.]
+for a,b in zip(path,path[1:]):
+    lengths.append(lengths[-1]+(a-b).length)
 
-for obj in [check_a, check_b]:
-    obj.scale = (1, 1, .01)
-    obj.keyframe_insert("scale", frame=17)
-    obj.scale = (1, 1, 1)
-    obj.keyframe_insert("scale", frame=39)
+def ease(u):
+    u = max(0,min(u,1))
+    return u*u*(3-2*u)
 
-halo_obj.scale = (1, 1, 1)
-halo_obj.keyframe_insert("scale", frame=16)
-halo_obj.scale = (1.08, 1.08, 1.08)
-halo_obj.keyframe_insert("scale", frame=30)
-halo_obj.scale = (1, 1, 1)
-halo_obj.keyframe_insert("scale", frame=45)
+def strip(t):
+    head, tail = ease(t/.88), ease((t-.23)/.77)
+    points=[]
+    k=1
+    for i in range(113):
+        u = i/112
+        f = tail + (head-tail)*u
+        distance = lengths[-1]*f
+        while k<len(path)-1 and lengths[k]<distance:
+            k+=1
+        fraction = (distance-lengths[k-1])/(lengths[k]-lengths[k-1])
+        pos = path[k-1].lerp(path[k], fraction)
+        direction=(path[k]-path[k-1]).normalized()
+        angle=12*f-4*t
+        width=.84*math.sin(math.pi*u)**.62*min(1,5*(head-tail))
+        axis=Vector((direction.y,-direction.x,0))*(.62+.38*math.cos(angle))
+        axis.z = .43*math.sin(angle)
+        for j in range(6):
+            points.append(tuple(pos + axis*width*(j/5-.5)))
+    return points
 
-bpy.ops.object.light_add(type="AREA", location=(0, 0, 5))
-light = bpy.context.object
-light.data.energy = 500
-light.data.color = (.25, 1, .62)
-light.data.shape = "DISK"
-light.data.size = 5
+faces = [(k,k+6,k+7,k+1) for k in range(672) if k%6!=5]
+ribbon = obj('Nawa ribbon',strip(0),faces,colors)
+for i,p in enumerate(ribbon.data.polygons):
+    p.material_index=i%5
+ribbon.shape_key_add(name="Rest")
+keys=ribbon.data.shape_keys
+keys.use_relative=False
+for i in range(1,34):
+    key=ribbon.shape_key_add(name=f"Ribbon {i:02d}", from_mix=False)
+    key.interpolation='KEY_LINEAR'
+    for v,p in zip(key.data,strip(i/33)):
+        v.co=p
+for frame, time in [(1,0), *[(28+i,10*i) for i in range(34)], (72,330)]:
+    keys.eval_time=time
+    keys.keyframe_insert('eval_time',frame=frame)
 
-bpy.ops.object.camera_add(location=(0, 0, 9))
-camera = bpy.context.object
-camera.data.type = "ORTHO"
-camera.data.ortho_scale = 7.2
-camera.rotation_euler = (0, 0, 0)
-scene.camera = camera
+# Two curved pieces leave a narrow wave of negative space across the Nawa mark.
+for top in [True,False]:
+    vertices=[]
+    for i in range(121):
+        x=(i/60-1)*.56
+        edge=math.sqrt(max(0,.56**2-x*x))
+        wave=.19*math.sin(3*x)
+        for y in ([min(edge,max(-edge,wave+.043)),edge] if top else [-edge,min(edge,max(-edge,wave-.043))]):
+            vertices.append((x,y,.26))
+    gradient = [mat(f"Water {i:02d}",(.12+.59*i/39,.88-.56*i/39,1)) for i in range(40)] if not top else [white]
+    mesh=obj("Crest" if top else "Water",vertices,[(i,i+2,i+3,i+1) for i in range(0,240,2)],gradient)
+    if not top:
+        for i,p in enumerate(mesh.data.polygons):
+            p.material_index=i//3
+    for frame, factor in [(1,0),(52,0),(61,1.04),(68,1)]:
+        scale(mesh, factor, frame)
 
-bpy.ops.wm.save_as_mainfile(filepath="//docs/face-id-circle-check.blend")
-bpy.ops.wm.open_mainfile(filepath="//docs/face-id-circle-check.blend")
-bpy.context.scene.render.filepath = OUT
+for name,frame in [("Confirm",1),("Release",28),("Orbit",43),("Nawa",61)]:
+    scene.timeline_markers.new(name, frame=frame)
+scene.frame_set(1)
+bpy.ops.wm.save_as_mainfile(filepath=str(root / 'docs' / 'face-id-circle-check.blend'), compress=True)
+scene.render.filepath = str(output / "frame_")
 bpy.ops.render.render(animation=True)

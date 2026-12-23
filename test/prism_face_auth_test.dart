@@ -164,7 +164,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
       expect(find.text('Processing'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 720));
+      await tester.pump(const Duration(milliseconds: 420));
       expect(find.text('Unlocked'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 810));
       expect(opens, 0);

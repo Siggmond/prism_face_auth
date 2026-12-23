@@ -1,19 +1,9 @@
-import bpy
-import os
+"""Render the saved motion study with its original camera and timeline."""
+from pathlib import Path
 
-scene = bpy.context.scene
-scene.render.engine = "BLENDER_WORKBENCH"
-scene.display.shading.light = "STUDIO"
-scene.display.shading.color_type = "MATERIAL"
-scene.display.shading.show_shadows = True
-scene.display.shading.show_cavity = True
-scene.display.shading.cavity_type = "BOTH"
-scene.display.shading.curvature_ridge_factor = 1.5
-scene.display.shading.curvature_valley_factor = 1.0
-scene.render.image_settings.file_format = "PNG"
-scene.render.resolution_percentage = 50
-scene.frame_start = 1
-scene.frame_end = 54
-os.makedirs(bpy.path.abspath("//build/blender-circle"), exist_ok=True)
-scene.render.filepath = "//build/blender-circle/frame_"
+import bpy
+
+folder = Path(__file__).resolve().parents[1] / "build" / "nawa-reference"
+folder.mkdir(exist_ok=True, parents=True)
+bpy.context.scene.render.filepath = str(folder / "frame_")
 bpy.ops.render.render(animation=True)

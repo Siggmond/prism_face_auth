@@ -12,3 +12,4 @@ coverage/
 frames/
 # Leftover Gradle files from the 2.x sample.
 /example/android/
+*.blend[0-9]*

@@ -1,6 +1,6 @@
 part of '../prism_face_auth.dart';
 
-/// The scan corners close around the same circle that becomes the success seal.
+/// Only the success phase draws this checkmark.
 extension _Confirmation on _FacePainter {
   void _drawSeal(Canvas canvas, double t) {
     const center = _FacePainter._center;
@@ -9,10 +9,9 @@ extension _Confirmation on _FacePainter {
     final ink = ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
         ? Colors.white
         : const Color(0xff08172b);
-    final fill = Curves.easeOutCubic.transform(_unit(t / .36));
+    final fill = .92 + .08 * Curves.easeOutCubic.transform(_unit(t / .28));
     final trace = _smooth((t - .08) / .46);
     final bloom = math.sin(math.pi * _unit((t - .21) / .79));
-    final pulse = _unit((t - .28) / .7);
     final pop = math.sin(math.pi * _unit((t - .3) / .39));
     final radius = 57 - 4 * math.sin(math.pi * _unit(t / .31)) + 4 * pop;
 
@@ -32,34 +31,11 @@ extension _Confirmation on _FacePainter {
         ),
     );
 
-    if (pulse > 0 && pulse < 1) {
-      final wave = Curves.easeOutCubic.transform(pulse);
-      canvas.drawCircle(
-        center,
-        58 + 39 * wave,
-        _line(light.withValues(alpha: .46 * (1 - pulse)), 1.8 - pulse),
-      );
-      // Short, staggered rays leave the ring just as the pen lifts.
-      for (var i = 0; i < 18; i++) {
-        final age = _unit((pulse - (i % 3) * .052) / .85);
-        final a = math.pi * (i / 9 - .202);
-        final axis = Offset(math.cos(a), math.sin(a));
-        final fade = math.sin(math.pi * age);
-        final reach = 59 + (i.isEven ? 35 : 25) * Curves.easeOut.transform(age);
-        final tail = (i.isEven ? 10 : 5) * fade;
-        canvas.drawLine(
-          center + axis * (reach - tail),
-          center + axis * reach,
-          _line(light.withValues(alpha: .86 * fade), i.isEven ? 2 : 1.4),
-        );
-      }
-    }
-
     canvas.save();
     canvas.translate(100, 100);
     canvas.scale(radius / 57);
     const c = Offset.zero;
-    final rim = _line(accent, 5.2 - 3.8 * fill);
+    final rim = _line(light.withValues(alpha: .88), 3.8 - 1.7 * fill);
     canvas.drawCircle(c, 57, rim);
     if (fill > 0) {
       canvas.drawCircle(
@@ -81,11 +57,6 @@ extension _Confirmation on _FacePainter {
         c,
         55.5,
         _line(light.withValues(alpha: .67 * fill), 1.5),
-      );
-      canvas.drawCircle(
-        c,
-        63,
-        _line(accent.withValues(alpha: .24 * fill), 1.2),
       );
     }
 

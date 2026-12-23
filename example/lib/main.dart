@@ -36,7 +36,7 @@ class _LoginState extends State<_Login>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final transition = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 950),
+    duration: const Duration(milliseconds: 1340),
   );
   String? message;
   bool busy = false;
@@ -81,7 +81,11 @@ class _LoginState extends State<_Login>
     FocusScope.of(context).unfocus();
     setState(() => busy = true);
     message = null;
-    await transition.forward();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      transition.value = 1;
+    } else {
+      await transition.forward();
+    }
     if (mounted) setState(() => busy = false);
   }
 
@@ -106,12 +110,14 @@ class _LoginState extends State<_Login>
                 fit: StackFit.expand,
                 children: [
                   CustomPaint(painter: _Waves(value)),
-                  if (value < .28)
+                  if (value < .12)
                     IgnorePointer(
                       ignoring: busy,
-                      child: Opacity(opacity: 1 - value / .28, child: child),
+                      child: Opacity(opacity: 1 - value / .12, child: child),
                     ),
-                  if (value > .62) _welcome((value - .62) / .38),
+                  if (value > 0 && value < .88)
+                    IgnorePointer(child: CustomPaint(painter: _Ribbon(value))),
+                  if (value > .67) _welcome((value - .67) / .33),
                 ],
               );
             },
@@ -128,7 +134,7 @@ class _LoginState extends State<_Login>
       alignment: Alignment.center,
       children: [
         Transform.scale(
-          scale: Curves.easeOutBack.transform(t.clamp(0.0, 1.0)),
+          scale: .64 + .36 * Curves.easeOutBack.transform(t.clamp(0.0, 1.0)),
           child: const Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -150,7 +156,7 @@ class _LoginState extends State<_Login>
           bottom: 36,
           child: SafeArea(
             child: TextButton(
-              onPressed: busy ? null : () => transition.reverse(),
+              onPressed: busy ? null : transition.reset,
               style: TextButton.styleFrom(foregroundColor: Colors.white),
               child: const Text('Lock Nawa'),
             ),
@@ -375,8 +381,9 @@ class _Waves extends CustomPainter {
           colors: [Color(0xFF0A103E), Color(0xFF171F82), Color(0xFF090D3E)],
         ).createShader(bounds),
     );
-    final t = Curves.easeInOutCubic.transform((progress / .87).clamp(0.0, 1.0));
-    if (t >= 1) return;
+    // The header stays still while the login form fades.
+    if (progress >= .12) return;
+    final opacity = 1 - progress / .12;
     for (var layer = 0; layer < palette.length; layer++) {
       Offset sample(double f, double band) {
         final y =
@@ -384,15 +391,7 @@ class _Waves extends CustomPainter {
             (.248 +
                 band * .068 +
                 (.15 - band * .012) * math.cos(3.85 * f - .69 - band * .14));
-        final angle =
-            f * math.pi * (1 + 3 * t) + band * .08 + t * math.pi * 2.4;
-        final r = (1 - f) * h * .8 * (1 - t * t) + (band - 2.5) * 18 * (1 - t);
-        final point = Offset(w * f, y);
-        final destination = Offset(
-          w * .5 + math.sin(angle) * r,
-          h * .5 + math.cos(angle) * r,
-        );
-        return Offset.lerp(point, destination, t)!;
+        return Offset(w * f, y);
       }
 
       final path = Path()
@@ -402,7 +401,9 @@ class _Waves extends CustomPainter {
         ], true);
       final paint = Paint()
         ..shader = LinearGradient(
-          colors: palette[layer].map(Color.new).toList(),
+          colors: palette[layer]
+              .map((c) => Color(c).withValues(alpha: opacity))
+              .toList(),
         ).createShader(bounds);
       canvas.drawPath(path, paint);
     }
@@ -410,4 +411,107 @@ class _Waves extends CustomPainter {
 
   @override
   bool shouldRepaint(_Waves oldDelegate) => progress != oldDelegate.progress;
+}
+
+// The ribbon starts under the checkmark, curls around it and feeds into
+// the lower half of the Nawa mark. Coordinates are relative to the badge.
+class _Ribbon extends CustomPainter {
+  const _Ribbon(this.progress);
+  final double progress;
+
+  static const colors = [
+    Color(0xff4140e1),
+    Color(0xff607aff),
+    Color(0xff51e8fc),
+    Color(0xffa190ff),
+    Color(0xffe991ff),
+  ];
+
+  double ease(double t) => Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero) - const Offset(0, 39);
+    final scale = math.min(size.width / 390, size.height / 640);
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(scale);
+    final t = ((progress - .045) / .82).clamp(0.0, 1.0);
+    final head = Curves.easeInOut.transform((t / .88).clamp(0.0, 1.0));
+    final tail = Curves.easeInOut.transform(((t - .23) / .77).clamp(0.0, 1.0));
+    final track = Path()
+      ..moveTo(0, 0)
+      ..cubicTo(-44, -10, -150, -71, -132, -162)
+      ..cubicTo(-106, -292, 126, -226, 149, -28)
+      ..cubicTo(173, 179, -82, 198, -109, 70)
+      ..cubicTo(-125, -12, -26, -67, 38, -29)
+      ..cubicTo(81, 2, 20, 38, -29, 26)
+      ..cubicTo(-8, 25, 12, 5, 30, 2);
+    final metric = track.computeMetrics().first;
+    if (head > tail) {
+      const count = 112;
+      final edges = List.generate(colors.length + 1, (_) => <Offset>[]);
+      for (var i = 0; i <= count; i++) {
+        final u = i / count;
+        final f = tail + (head - tail) * u;
+        final tangent = metric.getTangentForOffset(metric.length * f)!;
+        final normal = Offset(-tangent.vector.dy, tangent.vector.dx);
+        final taper = math.pow(math.sin(math.pi * u).abs(), .62).toDouble();
+        final twist = .62 + .38 * math.cos(12 * f - 4 * t);
+        final width = 84 * taper * twist * math.min(1.0, (head - tail) * 5);
+        for (var j = 0; j < edges.length; j++) {
+          edges[j].add(tangent.position + normal * (width * (j / 5 - .5)));
+        }
+      }
+      for (var i = 0; i < colors.length; i++) {
+        final strip = Path()
+          ..addPolygon([...edges[i], ...edges[i + 1].reversed], true);
+        final paint = Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(colors[i], Colors.white, .32)!,
+              colors[i],
+              Color.lerp(colors[i], const Color(0xff4632b8), .48)!,
+            ],
+          ).createShader(const Rect.fromLTRB(-165, -220, 150, 146));
+        canvas.drawPath(strip, paint);
+        canvas.drawPath(
+          strip,
+          paint
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .6,
+        );
+      }
+    }
+    final badge = 1 - ease((t - .09) / .34);
+    if (badge > 0) {
+      canvas.scale(badge / scale);
+      canvas.drawCircle(
+        Offset.zero,
+        56,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xffb4ffcd), Color(0xff62fa96), Color(0xff3db27a)],
+          ).createShader(const Rect.fromLTRB(-41, -51, 45, 50)),
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(-25, 0)
+          ..lineTo(-7, 18)
+          ..lineTo(27, -20),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 8
+          ..color = const Color(0xff08172b),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Ribbon oldDelegate) => progress != oldDelegate.progress;
 }

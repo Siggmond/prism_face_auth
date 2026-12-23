@@ -50,7 +50,6 @@ class _FacePainter extends CustomPainter {
     this.error,
     this.reduced,
     this.mesh,
-    this.lastScanTime,
   ) : super(repaint: clock);
 
   final AnimationController clock;
@@ -58,7 +57,6 @@ class _FacePainter extends CustomPainter {
   final Color accent, error;
   final bool reduced;
   final _Mesh? mesh;
-  final double lastScanTime;
   static const _center = Offset(100, 100);
 
   Paint _line(Color color, double width) => Paint()
@@ -75,25 +73,47 @@ class _FacePainter extends CustomPainter {
     canvas.scale(scale);
     canvas.translate(-100, -100);
     final t = clock.value;
-    final scanning = phase == PrismPhase.scanning;
-    final processing = phase == PrismPhase.processing;
-    final failed = phase == PrismPhase.failure;
     if (phase == PrismPhase.success) {
       _drawSeal(canvas, t);
       return;
     }
     if (phase == PrismPhase.processing) {
-      _drawSeal(canvas, t * .72);
+      // This phase is shared by both outcomes. Never show a check here.
+      final ring = Rect.fromCircle(center: _center, radius: 57);
+      canvas.drawCircle(_center, 57, _line(accent.withValues(alpha: .28), 3));
+      canvas.drawArc(
+        ring,
+        -math.pi / 2 + t * math.pi * 1.5,
+        math.pi * (.5 + 1.5 * t),
+        false,
+        _line(accent, 3),
+      );
       return;
     }
-    final collapse = scanning ? 0.0 : 1.0;
-    final color = failed ? Color.lerp(accent, error, _smooth(t * 3))! : accent;
+    if (phase == PrismPhase.failure) {
+      final color = Color.lerp(accent, error, _smooth(t * 3))!;
+      canvas.drawCircle(_center, 57, _line(color, 4));
+      for (final side in [-1, 1]) {
+        final start = Offset(100 + side * 21.0, 79);
+        final end = Offset(100 - side * 21.0, 121);
+        final progress = _smooth(t * 2 - (side == 1 ? 1 : 0));
+        if (progress > 0) {
+          canvas.drawLine(
+            start,
+            Offset.lerp(start, end, progress)!,
+            _line(color, 6),
+          );
+        }
+      }
+      return;
+    }
+    final color = accent;
     final time = reduced
         ? 2.2
         : (clock.lastElapsedDuration?.inMicroseconds ?? 0) / 1e6;
     final intro = mesh == null ? 0.0 : _smooth((time - .34) / .46);
-    final radius = 86 - 29 * collapse;
-    final corner = 27 + 30 * collapse;
+    const radius = 86.0;
+    const corner = 27.0;
     final rect = Rect.fromCircle(center: _center, radius: radius);
 
     canvas.drawCircle(
@@ -106,8 +126,8 @@ class _FacePainter extends CustomPainter {
         ]),
     );
 
-    if (collapse < 1) {
-      final extension = 12 + 18 * collapse;
+    {
+      const extension = 12.0;
       final path = Path()
         ..moveTo(rect.left, rect.top + corner + extension)
         ..lineTo(rect.left, rect.top + corner)
@@ -118,28 +138,14 @@ class _FacePainter extends CustomPainter {
         ..lineTo(rect.left + corner + extension, rect.top);
       canvas.save();
       for (var i = 0; i < 4; i++) {
-        canvas.drawPath(
-          path,
-          _line(
-            color.withValues(alpha: 1 - _smooth((collapse - .75) * 4)),
-            2.6 + collapse * 2,
-          ),
-        );
+        canvas.drawPath(path, _line(color, 2.6));
         canvas.translate(100, 100);
         canvas.rotate(math.pi / 2);
         canvas.translate(-100, -100);
       }
       canvas.restore();
     }
-    if (collapse > .64) {
-      canvas.drawCircle(
-        _center,
-        radius,
-        _line(color.withValues(alpha: _smooth((collapse - .64) / .36)), 5.2),
-      );
-    }
-
-    if (intro < 1 && (scanning || processing)) {
+    if (intro < 1) {
       final smile = Path()
         ..moveTo(77, 70)
         ..lineTo(77, 82)
@@ -150,67 +156,21 @@ class _FacePainter extends CustomPainter {
         ..quadraticBezierTo(101, 114, 89, 111)
         ..moveTo(73, 129)
         ..quadraticBezierTo(100, 152, 127, 129);
-      canvas.drawPath(
-        smile,
-        _line(color.withValues(alpha: (1 - intro) * (1 - collapse)), 3),
-      );
+      canvas.drawPath(smile, _line(color.withValues(alpha: 1 - intro), 3));
     }
 
-    if (intro > 0 && (scanning || processing && t < 1)) {
+    if (intro > 0) {
       final yaw = .54 * math.sin((time - .7) * 3.8) * intro;
       canvas.save();
       canvas.translate(100, 100);
       canvas.scale(.82 + .18 * intro);
       canvas.translate(-100, -100);
-      _drawFace(
-        canvas,
-        yaw,
-        math.sin((time - .8) * 3),
-        intro,
-        processing ? t : 0,
-      );
+      _drawFace(canvas, yaw, math.sin((time - .8) * 3), intro);
       canvas.restore();
-    }
-    if (processing && t > 0 && t < 1) {
-      final spark = math.sin(math.pi * t);
-      for (var i = 0; i < 2; i++) {
-        final end = i * math.pi + 3.9 * _smooth(t);
-        final length = 1.7 * spark;
-        final r = 57 + 8 * (1 - collapse);
-        canvas.drawArc(
-          Rect.fromCircle(center: _center, radius: r),
-          end - length,
-          length,
-          false,
-          _line(accent.withValues(alpha: .84 * spark), 2.7),
-        );
-        canvas.drawCircle(
-          _center + Offset.fromDirection(end, r),
-          2.6 * spark,
-          Paint()..color = Colors.white,
-        );
-      }
-    }
-    if (failed) {
-      final pen = _line(color, 6);
-      for (final side in [-1, 1]) {
-        final start = Offset(100 + side * 21.0, 79);
-        final end = Offset(100 - side * 21.0, 121);
-        final progress = _smooth(t * 2 - (side == 1 ? 1 : 0));
-        if (progress > 0) {
-          canvas.drawLine(start, Offset.lerp(start, end, progress)!, pen);
-        }
-      }
     }
   }
 
-  void _drawFace(
-    Canvas canvas,
-    double yaw,
-    double sweep,
-    double alpha,
-    double gather,
-  ) {
+  void _drawFace(Canvas canvas, double yaw, double sweep, double alpha) {
     final c = math.cos(yaw), s = math.sin(yaw);
     final model = mesh!;
     final points = [
@@ -221,50 +181,6 @@ class _FacePainter extends CustomPainter {
         ),
     ];
     final pale = Color.lerp(accent, Colors.white, .69)!;
-    // Move each vertex from the last visible head pose to the rim. The
-    // cheekbones arrive first and the central features follow a beat later.
-    if (gather > 0) {
-      final streaks = List.generate(5, (_) => Path());
-      final particles = List.generate(5, (_) => <Offset>[]);
-      for (var i = 0; i < points.length; i++) {
-        final from = points[i] - _center;
-        final delay = .23 * (1 - _unit(from.distance / 80)) + (i % 7) * .012;
-        final progress = _unit((gather - delay) / .70);
-        if (progress == 0) continue;
-        final angle = from.direction;
-        final radius = from.distance;
-        Offset position(double u) {
-          final p = _smooth(u);
-          final arc = .84 * p + .22 * math.sin(math.pi * p);
-          final r = radius + (57 - radius) * p - 9 * math.sin(p * math.pi);
-          return _center + Offset.fromDirection(angle + arc, r);
-        }
-
-        final front = position(progress);
-        final trail = position(progress - .055);
-        final bucket = i % 5;
-        particles[bucket].add(front);
-        streaks[bucket]
-          ..moveTo(trail.dx, trail.dy)
-          ..lineTo(front.dx, front.dy);
-      }
-      final visible =
-          alpha * _smooth(gather / .24) * (1 - _smooth((gather - .73) / .27));
-      for (var i = 0; i < particles.length; i++) {
-        final tint = Color.lerp(accent, Colors.white, .2 * i)!;
-        canvas.drawPath(
-          streaks[i],
-          _line(tint.withValues(alpha: visible * .34), .75),
-        );
-        canvas.drawPoints(
-          ui.PointMode.points,
-          particles[i],
-          _line(tint.withValues(alpha: visible * .86), 1.0 + i * .32),
-        );
-      }
-      alpha *= 1 - _smooth(gather / .48);
-      if (alpha <= 0) return;
-    }
     final paths = List.generate(8, (_) => Path());
     final dots = List.generate(8, (_) => <Offset>[]);
     int intensity(int i) {
@@ -327,7 +243,6 @@ class _FacePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FacePainter old) =>
-      lastScanTime != old.lastScanTime ||
       mesh != old.mesh ||
       phase != old.phase ||
       accent != old.accent ||

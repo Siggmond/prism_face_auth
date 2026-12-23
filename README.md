@@ -1,9 +1,9 @@
 # Prism Face Auth
 
-Face ID for Flutter apps on iPhone. Tap the button, look at your phone, and the wireframe face folds into a checkmark when iOS confirms a match.
+A Face ID button for Flutter apps on iPhone. Once iOS confirms a match, the button draws a checkmark and calls `onVerified`.
 
 <p align="center">
-  <img src="docs/demo.gif" width="258" alt="Nawa unlocks as the points of a rotating face gather into a ring and a checkmark appears">
+  <img src="docs/demo.gif" width="258" alt="Nawa unlocks and a ribbon curls out of the green checkmark into the Nawa logo">
 </p>
 
 This recording of [Nawa](example) uses a simulated match. On your iPhone, the system Face ID sheet can cover part of the animation.
@@ -19,7 +19,7 @@ dependencies:
   prism_face_auth:
     git:
       url: https://github.com/Siggmond/prism_face_auth.git
-      ref: v3.2.0
+      ref: v3.3.0
 ```
 
 In `ios/Runner/Info.plist`, put the following inside the main `<dict>`. Write a reason that makes sense for your app. iOS shows it when it asks for permission.
@@ -60,7 +60,7 @@ if (context.mounted && unlocked) {
 
 ## A note on timing
 
-The Face ID request starts as soon as the dialog appears. The animation runs for at least 2.2 seconds before the face starts to fold away. If that feels long for something you open often, pass `minimumScan: Duration.zero`. The dialog still waits for iOS.
+The Face ID request starts as soon as the dialog appears. The animation runs for at least 2.2 seconds before the result appears. If that feels long for something you open often, pass `minimumScan: Duration.zero`. The dialog still waits for iOS.
 
 When you're using the button, navigate in `onVerified`. That way the checkmark finishes drawing before the next screen comes in. With Reduce Motion enabled the dialog goes straight to the result.
 
@@ -74,10 +74,11 @@ Use it to unlock an existing session. Your app still decides who owns that sessi
 
 If you need your own verifier or support for other platforms, use [v2.1.0](https://github.com/Siggmond/prism_face_auth/tree/v2.1.0).
 
-The confirmation motion has a small Blender reference scene in
-[tool/blender_circle_check.py](tool/blender_circle_check.py). It starts with the
-ring already present, then draws the check. The Flutter painter follows the same
-timing so the production dialog stays interactive. [Watch the Blender render](docs/face-id-circle-check.mp4).
+## The ribbon in the demo
+
+The green check belongs to the widget. The ribbon that curls out of it belongs to [Nawa](example/lib/main.dart), so you can use the button without bringing Nawa's branding into your app. The example draws it in Flutter. No video plays at runtime.
+
+[Watch the motion study](docs/face-id-circle-check.mp4) · [Open the Blender file](docs/face-id-circle-check.blend) · [Rebuild the scene](tool/blender_circle_check.py)
 
 ## Credits
 
