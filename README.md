@@ -39,15 +39,6 @@ Tap the button and iOS checks Face ID. Once iOS confirms a match, the green chec
 
 You'll need Flutter 3.35 or later, Dart 3.9 or later, and an iPhone running iOS 13 or later with Face ID set up.
 
-From the root of your Flutter app, run
-
-```sh
-flutter pub add prism_face_auth
-```
-
-<details>
-<summary>Install the GitHub release instead</summary>
-
 Add this to `pubspec.yaml` and run `flutter pub get`.
 
 ```yaml
@@ -57,8 +48,6 @@ dependencies:
       url: https://github.com/Siggmond/prism_face_auth.git
       ref: v3.3.0
 ```
-
-</details>
 
 In `ios/Runner/Info.plist`, put the following inside the main `<dict>`. Write a reason that makes sense for your app. iOS shows it when it asks for permission.
 
